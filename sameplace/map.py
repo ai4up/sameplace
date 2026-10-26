@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -183,9 +184,13 @@ def _initialize_map(location: tuple[float, float] = None, zoom_level: int = None
         m.fit_bounds(bounds, padding=(50, 50))
 
     # Highest resolution
+    carto_api_key = os.getenv("CARTO_API_KEY")
     carto = folium.TileLayer(
-        "CartoDB.Positron",
+        tiles="https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}{r}.png" + (f"?key={carto_api_key}" if carto_api_key else ""),
+        attr='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
         name="CartoDB Positron",
+        max_native_zoom=18,
+        max_zoom=20,
         show=(baselayer == "CartoDB Positron"),
     )
     # Familiar map style
