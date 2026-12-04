@@ -18,6 +18,8 @@ def place(id, dataset, lon, lat, name, prefix="", **extra):
         "taxonomy": {"primary": "coffee_shop", "hierarchy": ["food_and_drink", "coffee_shop"]},
         "confidence": 0.87654,
         "websites": ["https://example.com"],
+        "socials": ["https://www.facebook.com/a", "https://www.instagram.com/a"],
+        "brand": {"wikidata": "Q37158", "names": {"primary": "Starbucks", "rules": None}},
         "phones": ["+1 555 0100", "+1 555 0101"],
         "addresses": [{"freeform": "1 Main St", "locality": "Springfield", "postcode": "12345", "region": "IL", "country": "US"}],
         "operating_status": "open",
