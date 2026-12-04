@@ -6,6 +6,7 @@ from flask import url_for
 
 from sameplace.app import PairSegmentConverter, create_app
 from sameplace.place_pairs import PAIR_KEY
+from sameplace.state import PLACES_LABELS
 from tests.conftest import DEFAULT_KEYS, MATCH
 
 
@@ -63,11 +64,39 @@ def test_label_pair_url_round_trip(app, client, key):
     assert hidden_key(resp.get_data(as_text=True)) == key
 
 
-def test_label_pair_without_key_shows_next_pair(client):
+def test_label_pair_without_key_redirects_to_next_pair_url(app, client):
     resp = client.get("/places/label")
 
-    assert resp.status_code == 200
-    assert hidden_key(resp.get_data(as_text=True)) in DEFAULT_KEYS
+    # The pair URL lands in the browser history, so Back returns to this exact pair
+    assert resp.status_code == 302
+    next_page = client.get(resp.headers["Location"])
+    assert next_page.status_code == 200
+    key = hidden_key(next_page.get_data(as_text=True))
+    assert key in DEFAULT_KEYS
+    assert resp.headers["Location"] == pair_url(app, key)
+
+
+@pytest.mark.parametrize("new_label", PLACES_LABELS)
+def test_back_to_labelled_pair_overrides_label_and_continues(app, client, tmp_path, new_label):
+    first = hidden_key(client.get("/places/label", follow_redirects=True).get_data(as_text=True))
+    second = hidden_key(client.get(client.post("/places/store-label", data={**key_form(first), "label": MATCH}).headers["Location"]).get_data(as_text=True))
+    client.post("/places/store-label", data={**key_form(second), "label": MATCH})
+
+    back = client.get(pair_url(app, first))
+    assert back.status_code == 200
+    assert hidden_key(back.get_data(as_text=True)) == first
+
+    resp = client.post("/places/store-label", data={**key_form(first), "label": new_label, "notes": "changed my mind"})
+
+    assert resp.status_code == 303
+    next_key = hidden_key(client.get(resp.headers["Location"]).get_data(as_text=True))
+    assert next_key not in (first, second)
+
+    stored = pd.read_csv(tmp_path / "labels-pairs.csv", dtype=str, keep_default_na=False)
+    assert list(stored.columns) == ["id", "provider", "base_id", "base_provider", "label", "notes", "username", "time"]
+    rows = stored[stored[list(PAIR_KEY)].apply(tuple, axis=1) == first]
+    assert rows[["label", "notes", "username"]].values.tolist() == [[new_label, "changed my mind", "alice"]]
+    assert len(stored) == 2
 
 
 def test_label_pair_with_unknown_or_malformed_path(app, client):
