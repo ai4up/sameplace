@@ -79,6 +79,26 @@ class PlacePairs:
         row = self.pairs.loc[tuple(key)]
         return [dict(row["attr_existing"]), dict(row["attr_new"])]
 
+    @staticmethod
+    def path_segments(key: tuple) -> tuple[str, str]:
+        """
+        URL path segments of a pair: "<provider>:<id>" of the candidate, then of the base record.
+        """
+        id, provider, base_id, base_provider = key
+        return f"{provider}:{id}", f"{base_provider}:{base_id}"
+
+    @staticmethod
+    def key_from_path(first: str, second: str) -> tuple:
+        """
+        Inverse of path_segments. Providers never contain ":", so each segment is split on the first ":".
+        """
+        if ":" not in first or ":" not in second:
+            raise ValueError("Expected pair path /<provider>:<id>/<base_provider>:<base_id>")
+
+        provider, id = first.split(":", 1)
+        base_provider, base_id = second.split(":", 1)
+        return id, provider, base_id, base_provider
+
 
 def is_place_pairs_file(filepath: str) -> bool:
     """
@@ -119,6 +139,11 @@ def _validate_keys(df: DataFrame) -> None:
         if invalid.any():
             hint = " (set it explicitly or provide sources[0].dataset)" if col.endswith("provider") else ""
             raise ValueError(f"{invalid.sum()} place pair(s) without '{col}'{hint}: {_describe_rows(df[invalid])}")
+
+    for col in ("provider", "base_provider"):
+        invalid = df[col].astype(str).str.contains(":", regex=False)
+        if invalid.any():
+            raise ValueError(f"{invalid.sum()} place pair(s) with ':' in '{col}': {_describe_rows(df[invalid])}")
 
     keys = df[list(PAIR_KEY)].astype(str)
     duplicated = keys.duplicated(keep=False)

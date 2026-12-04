@@ -46,6 +46,8 @@ Each row is one candidate pair: the Overture place columns (`id`, `geometry` as 
 
 A pair is identified by its natural key `(id, provider, base_id, base_provider)`. The `provider` / `base_provider` columns are used if present, otherwise they are derived from `sources[0].dataset` / `base_sources[0].dataset`. Loading fails if a provider is missing or a key is not unique.
 
+A pair's URL is `/places/label/<provider>:<id>/<base_provider>:<base_id>` (and `/places/review/...`), e.g. `/places/label/osm:osm-4/osm:gers-04`. Each segment is split on its first `:`, so providers must not contain `:` (loading fails otherwise). Ids may contain any character: `/` is written as `~2F` and `~` as `~7E`, everything else is percent-encoded as usual.
+
 Labels are stored in `labels-<dataset>.csv` next to the input (one row per vote: `id, provider, base_id, base_provider, label, notes, username, time`). The aggregated download (`/download-results`, `labeled-pairs.csv`) has one row per labeled pair with the four key columns, per-label counts, the consensus `label` and annotator `notes`, so it joins 1:1 back to the input data on the key columns.
 
 Places label files from earlier versions (with synthetic `id_existing` / `id_new` ids) are not supported.

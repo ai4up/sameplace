@@ -41,6 +41,9 @@ def default_rows():
         # id that pandas parses as missing by default; same id as row 1 but a different provider
         pair(place("NA", "osm", 13.42, 52.54, "C"), dict(id="gers-4", dataset="osm", lon=13.4201, lat=52.5401, name="C")),
         pair(place("007", "osm", 13.42, 52.54, "D"), dict(id="gers-2", dataset="meta", lon=13.4101, lat=52.5301, name="B")),
+        # ids with the provider separator, "/" and the URL escape character
+        pair(place("a:b", "osm", 13.43, 52.55, "E"), dict(id="rec/10&x", dataset="meta", lon=13.4301, lat=52.5501, name="E")),
+        pair(place("50%~2F~/", "osm", 13.44, 52.56, "F"), dict(id="NA", dataset="meta", lon=13.4401, lat=52.5601, name="F")),
     ]
 
 
@@ -50,6 +53,8 @@ DEFAULT_KEYS = [
     ("007", "foursquare", "gers-3", "meta"),
     ("NA", "osm", "gers-4", "osm"),
     ("007", "osm", "gers-2", "meta"),
+    ("a:b", "osm", "rec/10&x", "meta"),
+    ("50%~2F~/", "osm", "NA", "meta"),
 ]
 
 

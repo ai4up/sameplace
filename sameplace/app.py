@@ -27,6 +27,26 @@ executor = Executor()
 class FeatureTypeConverter(BaseConverter):
     regex = r"(buildings|places)"
 
+
+class PairSegmentConverter(BaseConverter):
+    """
+    A single URL path segment holding an arbitrary record identifier.
+
+    WSGI servers decode %2F to "/" before routing, so percent-encoding cannot protect "/" in ids.
+    "/" and the escape character "~" are therefore escaped as "~2F" / "~7E" before regular
+    percent-encoding; all other characters stay as readable as the URL allows.
+    """
+    _ESCAPES = {"~": "~7E", "/": "~2F"}
+    _UNESCAPE = re.compile(r"~(7E|2F)")
+
+    def to_url(self, value: str) -> str:
+        escaped = "".join(self._ESCAPES.get(c, c) for c in str(value))
+        return super().to_url(escaped)
+
+    def to_python(self, value: str) -> str:
+        return self._UNESCAPE.sub(lambda m: {"7E": "~", "2F": "/"}[m.group(1)], value)
+
+
 class MissingDataset(Exception):
     """Raised when no dataset is selected in the session."""
     pass
@@ -41,6 +61,7 @@ def create_app(data_path: str, annotation_redundancy: int, consensus_margin: int
     app.maps_dir = Path(app.static_folder) / "maps"
     app.url_map.strict_slashes = False
     app.url_map.converters["ft"] = FeatureTypeConverter
+    app.url_map.converters["pair"] = PairSegmentConverter
     app.config["DEFAULT_FEATURE_TYPE"] = feature_type
     app.logger.setLevel(logging.INFO)
 
@@ -197,24 +218,24 @@ def start_session():
 
 @bp.get("/<ft:ft>/label")
 @bp.get("/<ft:ft>/label/<int:idx>")
-@bp.get("/<ft:ft>/label/<id_existing>/<id_new>")
-def label_pair(idx: int = 0, **path_key) -> Response:
-    return _render_pair(idx=idx, path_key=path_key)
+@bp.get("/<ft:ft>/label/<pair:first>/<pair:second>")
+def label_pair(idx: int = 0, first: str = None, second: str = None) -> Response:
+    return _render_pair(idx=idx, path=(first, second))
 
 
 @bp.get("/<ft:ft>/review")
 @bp.get("/<ft:ft>/review/<int:idx>")
-@bp.get("/<ft:ft>/review/<id_existing>/<id_new>")
-def review_pair(idx: int = 0, **path_key) -> Response:
-    return _render_pair(idx=idx, path_key=path_key, mode="review")
+@bp.get("/<ft:ft>/review/<pair:first>/<pair:second>")
+def review_pair(idx: int = 0, first: str = None, second: str = None) -> Response:
+    return _render_pair(idx=idx, path=(first, second), mode="review")
 
 
-def _render_pair(idx: int = 0, path_key: Optional[Dict[str, str]] = None, mode: str = None) -> Response:
+def _render_pair(idx: int = 0, path: tuple = (None, None), mode: str = None) -> Response:
     """
     Display a map of a candidate pair for manual labeling.
 
-    The pair is identified by its key columns, given as path segments (buildings: /<id_existing>/<id_new>)
-    or as query parameters (places: ?id=..&provider=..&base_id=..&base_provider=..).
+    The pair is identified by two path segments (buildings: /<id_existing>/<id_new>,
+    places: /<provider>:<id>/<base_provider>:<base_id>), or the next pair is chosen if none is given.
     """
     S = _get_state()
     username = session.get("username")
@@ -227,13 +248,13 @@ def _render_pair(idx: int = 0, path_key: Optional[Dict[str, str]] = None, mode: 
     if S.data.feature_type != g.ft:
         return render_template("error.html", message=f"Dataset does not conform to {g.ft} schema"), 404
 
-    try:
-        key = S.key_from({**request.args.to_dict(), **(path_key or {})})
-    except ValueError as e:
-        return render_template("error.html", message=str(e)), 400
-
-    if key is None:
+    if path[0] is None:
         key = S.get_next_pair(mode, username, i=idx)
+    else:
+        try:
+            key = S.data.key_from_path(*path)
+        except ValueError as e:
+            return render_template("error.html", message=str(e)), 400
 
     if key is None:
         S.store_results()
@@ -350,7 +371,7 @@ def store_label() -> Response:
 
     S.add_result(key, match, username, notes)
     next_key = S.get_next_pair(mode, username)
-    next_url = url_for("labeling.label_pair", **(S.key_dict(next_key) if next_key else {}))
+    next_url = url_for("labeling.label_pair", **_pair_path(S, next_key))
 
     return redirect(next_url, code=303)
 
@@ -446,6 +467,17 @@ def _update_matches(candidate_pairs: DataFrame, matches: List[Dict], label: str,
     candidate_pairs = pd.concat([candidate_pairs, DataFrame(new_candidate_pairs)], ignore_index=True)
 
     return candidate_pairs
+
+
+def _pair_path(S: State, key: Optional[tuple]) -> Dict[str, str]:
+    """
+    url_for arguments of the label / review routes for a pair key (empty if there is no pair).
+    """
+    if key is None:
+        return {}
+
+    first, second = S.data.path_segments(key)
+    return {"first": first, "second": second}
 
 
 def _map_file_name(ft: str, dataset: str, key: tuple) -> str:

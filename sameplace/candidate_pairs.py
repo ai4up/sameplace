@@ -85,6 +85,15 @@ class CandidatePairs:
         id_existing, id_new = key
         return bool(((self.pairs["id_existing"] == id_existing) & (self.pairs["id_new"] == id_new)).any())
 
+    @staticmethod
+    def path_segments(key: tuple) -> tuple[str, str]:
+        id_existing, id_new = key
+        return str(id_existing), str(id_new)
+
+    @staticmethod
+    def key_from_path(first: str, second: str) -> tuple:
+        return first, second
+
     def geometries(self, key: tuple) -> tuple:
         id_existing, id_new = key
         return self.dataset_a.geometry[id_existing], self.dataset_b.geometry[id_new]

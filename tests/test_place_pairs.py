@@ -77,11 +77,32 @@ def test_missing_id_fails_naming_rows(write_pairs):
         PlacePairs.load(write_pairs(rows))
 
 
+def test_provider_with_separator_fails(write_pairs):
+    rows = default_rows()
+    rows[3]["sources"] = [{"property": "", "dataset": "osm:v2", "record_id": "NA"}]
+
+    with pytest.raises(ValueError, match=r"':' in 'provider'.*row 3 \(id='NA'"):
+        PlacePairs.load(write_pairs(rows))
+
+
+@pytest.mark.parametrize("key", DEFAULT_KEYS)
+def test_path_segments_round_trip(key):
+    first, second = PlacePairs.path_segments(key)
+
+    assert first == f"{key[1]}:{key[0]}" and second == f"{key[3]}:{key[2]}"
+    assert PlacePairs.key_from_path(first, second) == key
+
+
+def test_key_from_path_requires_provider():
+    with pytest.raises(ValueError, match="<provider>:<id>"):
+        PlacePairs.key_from_path("osm-4", "osm:gers-04")
+
+
 def test_duplicate_pair_keys_fail_naming_rows_and_keys(write_pairs):
     rows = default_rows()
     rows.append(rows[1])
 
-    with pytest.raises(ValueError, match=r"1 duplicate pair key.*rows \[1, 5\].*\('007', 'foursquare', 'gers-2', 'meta'\)"):
+    with pytest.raises(ValueError, match=rf"1 duplicate pair key.*rows \[1, {len(rows) - 1}\].*\('007', 'foursquare', 'gers-2', 'meta'\)"):
         PlacePairs.load(write_pairs(rows))
 
 
