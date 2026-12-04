@@ -42,7 +42,7 @@ Places are labeled directly from an Overture-shaped pair parquet file, as used i
 sameplace label pairs.parquet   # or a directory containing *.parquet (places) and *.zip (buildings) files
 ```
 
-Each row is one candidate pair: the Overture place columns (`id`, `geometry` as WKB, `names`, `addresses`, `basic_category`, `taxonomy`, `phones`, `websites`, `confidence`, `operating_status`, `sources`, ...) and the same columns prefixed with `base_`. Required columns are `id`, `geometry`, `base_id` and `base_geometry`.
+Each row is one candidate pair: the Overture place columns (`id`, `geometry` as WKB, `names`, `addresses`, `taxonomy`, `phones`, `websites`, `socials`, `brand`, `confidence`, `operating_status`, `sources`, ...) and the same columns prefixed with `base_`. Required columns are `id`, `geometry`, `base_id` and `base_geometry`.
 
 A pair is identified by its natural key `(id, provider, base_id, base_provider)`. The `provider` / `base_provider` columns are used if present, otherwise they are derived from `sources[0].dataset` / `base_sources[0].dataset`. Loading fails if a provider is missing or a key is not unique.
 

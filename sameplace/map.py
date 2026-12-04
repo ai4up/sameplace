@@ -243,7 +243,7 @@ def _add_places_marker(m: folium.Map, location: tuple[float, float], color: str,
 
 
 def _place_tooltip(attr: dict) -> Optional[str]:
-    lines = [attr.get(k) for k in ("name", "category", "provider")]
+    lines = [attr.get(k) for k in ("name", "taxonomy", "provider")]
     return "<br>".join(html.escape(str(v)) for v in lines if v not in (None, "", MISSING)) or None
 
 
