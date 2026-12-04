@@ -8,6 +8,7 @@ from geopandas import GeoDataFrame
 from pandas import DataFrame, Series, Index
 from shapely.geometry import Point
 from sklearn import metrics
+import numpy as np
 import pandas as pd
 
 from sameplace.candidate_pairs import CandidatePairs
@@ -15,6 +16,11 @@ from sameplace.place_pairs import PlacePairs
 from sameplace import spatial
 
 PairKey = tuple
+
+BUILDINGS_LABELS = ["yes", "no", "unsure"]
+PLACES_LABELS = ["match", "no_match", "uncertain", "moved", "renamed"]
+# Places labels that count as one "unsure" vote when resolving consensus
+UNSURE_GROUP = ["uncertain", "moved", "renamed"]
 
 
 class State:
@@ -147,27 +153,32 @@ class State:
 
     def get_labeling_details(self, key: PairKey) -> tuple[dict, dict]:
         """
-        Return the majority label, label counts, and notes for a candidate pair.
+        Return the majority label (places: consensus label or None), label counts, and notes for a candidate pair.
         """
         labels = [result for result in self.results if self._result_key(result) == tuple(key)]
 
         counts = Counter([label[self.label_col] for label in labels])
-        majority_label = counts.most_common(1)[0][0] if labels else "unsure"
+        if self._is_places:
+            consensus = self._majority_vote(DataFrame([counts]).reindex(columns=PLACES_LABELS, fill_value=0))
+            majority_label = consensus.iloc[0] if not consensus.empty else None
+        else:
+            majority_label = counts.most_common(1)[0][0] if labels else "unsure"
         notes = {label["username"]: label["notes"] for label in labels if label["notes"]}
 
         return majority_label, counts, notes
 
-    def add_result(self, key: PairKey, match: str, username: str, notes: str) -> None:
+    def add_result(self, key: PairKey, label: str, username: str, notes: str) -> None:
         """
         Store a labeling decision for a candidate pair.
         """
-        if match not in ["yes", "no", "unsure"]:
-            raise ValueError(f"Match label '{match}' must be one of: 'yes', 'no', 'unsure'.")
+        labels = PLACES_LABELS if self._is_places else BUILDINGS_LABELS
+        if label not in labels:
+            raise ValueError(f"Label '{label}' must be one of: {', '.join(labels)}.")
 
         result = {
             "neighborhood": None,
             **self.key_dict(key),
-            self.label_col: match,
+            self.label_col: label,
             "notes": notes or None,
             "username": username,
             "time": datetime.now().isoformat(timespec="milliseconds")
@@ -286,23 +297,18 @@ class State:
         Aggregate pair labels and export results to CSV.
 
         For each pair (identified by the key columns):
-        - Count the number of 'yes', 'no', and 'unsure' labels.
-        - Assign a majority-vote label ('yes' or 'no') if there are
-          enough annotations (≥ annotation_redundancy + 1) and the
-          difference between 'yes' and 'no' votes meets the
-          consensus_margin. Otherwise, the label is NaN.
+        - Count the votes per label value (count_<label>).
+        - Assign the majority-vote label (see _majority_vote), or NaN if
+          the pair lacks enough annotations or a clear consensus.
         - Collect annotator notes (if any) keyed by username.
         """
         results = self._unique_results(include_unsure=True)
-        label_counts = (
-            results
-            .groupby(self.key_cols)[self.label_col]
-            .value_counts()
-            .unstack(fill_value=0)
-            .reindex(columns=["yes", "no", "unsure"], fill_value=0)
-        )
-        label_counts[self.label_col] = self._majority_vote(label_counts[["yes", "no"]])
-        label_counts = label_counts.rename(columns={"yes": "count_match", "no": "count_no_match", "unsure": "count_unsure"})
+        label_counts = self._label_counts(results)
+        label_counts[self.label_col] = self._majority_vote(label_counts)
+        if self._is_places:
+            label_counts = label_counts.rename(columns={label: f"count_{label}" for label in PLACES_LABELS})
+        else:
+            label_counts = label_counts.rename(columns={"yes": "count_match", "no": "count_no_match", "unsure": "count_unsure"})
 
         notes_agg = (
             results
@@ -358,21 +364,67 @@ class State:
             return pd.DataFrame(columns=self.result_cols)
 
         results = pd.DataFrame(self.results).drop_duplicates(subset=self.key_cols + ["username"], keep="last")
+        # Buildings 'unsure' is a skip; every places label is a vote
         if not include_unsure:
             results = results[results[self.label_col] != "unsure"]
 
         return results
 
-    def _majority_vote(self, label_counts: DataFrame) -> DataFrame:
+    @property
+    def _is_places(self) -> bool:
+        return self.data.feature_type == "places"
+
+    def _label_counts(self, results: DataFrame) -> DataFrame:
+        """
+        Count the votes per label value for each pair.
+        """
+        return (
+            results
+            .groupby(self.key_cols)[self.label_col]
+            .value_counts()
+            .unstack(fill_value=0)
+            .reindex(columns=PLACES_LABELS if self._is_places else BUILDINGS_LABELS, fill_value=0)
+        )
+
+    def _vote_counts(self, label_counts: DataFrame) -> DataFrame:
+        """
+        Count the competing votes per pair: yes / no for buildings;
+        match / no_match / unsure (uncertain + moved + renamed) for places.
+        """
+        if not self._is_places:
+            return label_counts[["yes", "no"]]
+
+        votes = label_counts[["match", "no_match"]].copy()
+        votes["unsure"] = label_counts[UNSURE_GROUP].sum(axis=1)
+        return votes
+
+    @staticmethod
+    def _vote_margin(votes: DataFrame) -> Series:
+        """
+        Difference between the most and second most common vote per pair.
+        """
+        top_two = np.sort(votes.to_numpy(), axis=1)[:, -2:]
+        return Series(top_two[:, 1] - top_two[:, 0], index=votes.index)
+
+    def _majority_vote(self, label_counts: DataFrame) -> Series:
         """
         Compute majority vote labels, filtering out pairs that do not meet
         the redundancy or consensus margin requirements.
-        """
-        sufficient_annotations = label_counts[["yes", "no"]].sum(axis=1) >= self.annotation_redundancy + 1
-        sufficient_margin = (label_counts["yes"] - label_counts["no"]).abs() >= self.consensus_margin
-        label_counts = label_counts[sufficient_annotations & sufficient_margin]
 
-        return label_counts[["yes", "no"]].idxmax(axis=1)
+        For places, if the unsure group wins, the label is its most common
+        value (uncertain, moved or renamed); ties resolve to 'uncertain'.
+        """
+        votes = self._vote_counts(label_counts)
+        sufficient_annotations = votes.sum(axis=1) >= self.annotation_redundancy + 1
+        sufficient_margin = self._vote_margin(votes) >= self.consensus_margin
+        majority = votes[sufficient_annotations & sufficient_margin].idxmax(axis=1)
+
+        if self._is_places:
+            unsure = label_counts.loc[majority.index[majority == "unsure"], UNSURE_GROUP]
+            tied = unsure.eq(unsure.max(axis=1), axis=0).sum(axis=1) > 1
+            majority.loc[unsure.index] = np.where(tied, "uncertain", unsure.idxmax(axis=1))
+
+        return majority
 
     def _next_pairs(self, label_mode: str, user: str = None) -> List[PairKey]:
         if label_mode == "all":
@@ -433,17 +485,10 @@ class State:
         return insufficiently_labeled
 
     def _ambiguously_labeled_pairs(self) -> Index:
-        label_counts = (
-            self._unique_results()
-            .groupby(self.key_cols)[self.label_col]
-            .value_counts()
-            .unstack(fill_value=0)
-            .reindex(columns=["yes", "no"], fill_value=0)
-        )
+        votes = self._vote_counts(self._label_counts(self._unique_results()))
 
         # Select pairs where the difference in votes is below an ambiguity threshold
-        ambiguous_mask = (label_counts["yes"] - label_counts["no"]).abs() < self.consensus_margin
-        ambiguous_pairs = label_counts[ambiguous_mask].index
+        ambiguous_pairs = votes[self._vote_margin(votes) < self.consensus_margin].index
 
         return ambiguous_pairs
 
@@ -468,33 +513,28 @@ class State:
     def _inter_annotator_agreement(self, users: set[str]) -> Dict[str, float]:
         """
         Calculate Cohen's Kappa score for each user compared to the consensus of all other users.
+        Votes are compared as yes / no for buildings and match / no_match / unsure group for places.
 
         Returns:
             A dictionary mapping username to Cohen's Kappa score.
         """
         df = self._unique_results().copy()
+        df["vote"] = df[self.label_col].replace(dict.fromkeys(UNSURE_GROUP, "unsure"))
 
         kappas = {}
         for user in users:
             user_df = df[df["username"] == user]
             other_df = df[df["username"] != user]
-            label_counts = (
-                other_df
-                .groupby(self.key_cols)[self.label_col]
-                .value_counts()
-                .unstack(fill_value=0)
-                .reindex(columns=["yes", "no"], fill_value=0)
-            )
-            label_counts = label_counts[label_counts["yes"] != label_counts["no"]]
-            yes_consensus = (label_counts["yes"] > label_counts["no"]).rename("yes_consensus").reset_index()
+            votes = self._vote_counts(self._label_counts(other_df))
+            votes = votes[self._vote_margin(votes) > 0]
+            consensus = Series(votes.columns[votes.to_numpy().argmax(axis=1)], index=votes.index, name="consensus").reset_index()
 
-            user_df["yes"] = user_df[self.label_col] == "yes"
-            user_df = user_df.merge(yes_consensus, on=self.key_cols, how="inner")
+            user_df = user_df.merge(consensus, on=self.key_cols, how="inner")
 
             if user_df.empty:
                 kappas[user] = float("nan")
             else:
-                kappas[user] = metrics.cohen_kappa_score(user_df["yes"].values, user_df["yes_consensus"].values)
+                kappas[user] = metrics.cohen_kappa_score(user_df["vote"].values, user_df["consensus"].values)
 
         return kappas
 

@@ -96,6 +96,34 @@ body {
     color: white;
 }
 
+/* Places: secondary labels next to Match / No Match */
+.btn-divider {
+    display: inline-block;
+    width: 1px;
+    height: 40px;
+    margin: 0 8px;
+    background-color: #ccc;
+    vertical-align: middle;
+}
+
+.secondary-labels {
+    display: inline-flex;
+    gap: 8px;
+    vertical-align: middle;
+}
+
+.btn-secondary {
+    font-size: 16px;
+    padding: 10px 16px;
+    background: #f0ad4e;
+    color: white;
+}
+
+.btn-secondary.highlighted {
+    outline: 3px solid #333;
+    outline-offset: 2px;
+}
+
 .btn-submit {
     background: #4caf50;
     color: white;
@@ -283,15 +311,20 @@ body {
     transition: opacity 0.2s ease;
 }
 
-#label-feedback.yes {
+#label-feedback.yes,
+#label-feedback.match {
     color: #4CAF50;
 }
 
-#label-feedback.no {
+#label-feedback.no,
+#label-feedback.no_match {
     color: #ff4d4d;
 }
 
-#label-feedback.unsure {
+#label-feedback.unsure,
+#label-feedback.uncertain,
+#label-feedback.moved,
+#label-feedback.renamed {
     color: #f0ad4e;
 }
 

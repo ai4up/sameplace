@@ -68,8 +68,9 @@ def test_download_joins_one_to_one_to_input(make_state, pairs_path, tmp_path):
     S.store_aggregated_results(download)
 
     labeled = read_csv_str(download)
-    assert list(labeled.columns[:4]) == list(PAIR_KEY)
-    assert "label" in labeled.columns and "notes" in labeled.columns
+    assert list(labeled.columns) == [
+        *PAIR_KEY, "count_match", "count_no_match", "count_uncertain", "count_moved", "count_renamed", "label", "notes"
+    ]
     assert len(labeled) == 3
 
     source = pd.read_parquet(pairs_path)
