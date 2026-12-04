@@ -16,7 +16,7 @@ import waitress
 from werkzeug.routing import BaseConverter
 
 
-from sameplace.state import State
+from sameplace.state import PLACES_LABELS, State
 from sameplace.state_handler import StateHandler
 from sameplace.utils import force_empty_dir
 from sameplace import map
@@ -284,8 +284,8 @@ def _render_pair(idx: int = 0, path: tuple = (None, None), mode: str = None) -> 
         return render_template(
             "labeling_review_pair.html",
             idx=idx,
-            label_code=label,
-            label_text=_summarize_labels(counts),
+            label_code=label or "",
+            label_text=_summarize_labels(counts, label),
             label_notes=_format_notes(notes),
             attr=attr,
             map_file=fp.name,
@@ -354,7 +354,7 @@ def store_label() -> Response:
     """
     username = session.get("username")
     mode = session.get("label_mode")
-    match = request.form.get("match")
+    label = request.form.get("label")
     notes = request.form.get("notes")
 
     S = _get_state()
@@ -369,7 +369,10 @@ def store_label() -> Response:
     if not S.valid_pair(key):
         return f"Candidate pair {S.key_dict(key)} not found", 404
 
-    S.add_result(key, match, username, notes)
+    try:
+        S.add_result(key, label, username, notes)
+    except ValueError as e:
+        return str(e), 400
     next_key = S.get_next_pair(mode, username)
     next_url = url_for("labeling.label_pair", **_pair_path(S, next_key))
 
@@ -486,10 +489,14 @@ def _map_file_name(ft: str, dataset: str, key: tuple) -> str:
     return f"{ft}_pair_{dataset}_{digest}.html"
 
 
-def _summarize_labels(counts: dict) -> str:
+def _summarize_labels(counts: dict, label: Optional[str]) -> str:
     """
     Summarize the label counts into a human-readable string.
     """
+    if g.ft == "places":
+        summary = " · ".join(f"{_label_name(value)} {counts.get(value, 0)}" for value in PLACES_LABELS)
+        return f"{_label_name(label) if label else 'No consensus'} ({summary})"
+
     yes = counts.get("yes", 0)
     no = counts.get("no", 0)
 
@@ -501,6 +508,10 @@ def _summarize_labels(counts: dict) -> str:
         majority = "Unsure"
 
     return f"{majority} ({yes}:{no})"
+
+
+def _label_name(label: str) -> str:
+    return label.replace("_", " ").capitalize()
 
 
 def _format_notes(notes: dict) -> str:
