@@ -15,8 +15,13 @@ logger = logging.getLogger(__name__)
 
 class CandidatePairs:
     """
-    Class to store and persist potential matching pairs of buildings or places from two datasets.
+    Class to store and persist potential matching pairs of buildings from two datasets.
+
+    Place pairs are loaded from Overture-shaped pair parquet files instead (see place_pairs.PlacePairs).
     """
+
+    key_cols = ("id_existing", "id_new")
+    label_col = "match"
 
     def __init__(
         self,
@@ -31,10 +36,6 @@ class CandidatePairs:
         self.dataset_b = dataset_b
         self.pairs = pairs
         self.feature_type = feature_type
-
-        if self.feature_type == "places":
-            self.dataset_a = self.dataset_a.to_crs("EPSG:4326")
-            self.dataset_b = self.dataset_b.to_crs("EPSG:4326")
 
     @staticmethod
     def load(filepath: str) -> "CandidatePairs":
@@ -53,9 +54,13 @@ class CandidatePairs:
             dataset_a = gpd.read_parquet(tmpdir / "dataset_a.parquet")
             dataset_b = gpd.read_parquet(tmpdir / "dataset_b.parquet")
             pairs = pd.read_parquet(tmpdir / "pairs.parquet")
-            feature_type = "buildings" if dataset_a.geometry.geom_type.isin({"Polygon", "MultiPolygon"}).all() else "places"
+            if not dataset_a.geometry.geom_type.isin({"Polygon", "MultiPolygon"}).all():
+                raise ValueError(
+                    f"{filepath.name} does not contain building footprints. Candidate pair zip files are only "
+                    "supported for buildings; label places from an Overture-shaped pair parquet file instead."
+                )
 
-        return CandidatePairs(dataset_a, dataset_b, pairs, feature_type)
+        return CandidatePairs(dataset_a, dataset_b, pairs, "buildings")
 
     def save(self, filepath: str) -> None:
         """
@@ -72,6 +77,24 @@ class CandidatePairs:
                 zipf.write(tmpdir / "dataset_a.parquet", arcname="dataset_a.parquet")
                 zipf.write(tmpdir / "dataset_b.parquet", arcname="dataset_b.parquet")
                 zipf.write(tmpdir / "pairs.parquet", arcname="pairs.parquet")
+
+    def pair_keys(self) -> DataFrame:
+        return self.pairs[list(self.key_cols)]
+
+    def has_pair(self, key: tuple) -> bool:
+        id_existing, id_new = key
+        return bool(((self.pairs["id_existing"] == id_existing) & (self.pairs["id_new"] == id_new)).any())
+
+    def geometries(self, key: tuple) -> tuple:
+        id_existing, id_new = key
+        return self.dataset_a.geometry[id_existing], self.dataset_b.geometry[id_new]
+
+    def attributes(self, key: tuple) -> list[dict]:
+        id_existing, id_new = key
+        return [
+            self.dataset_a.loc[id_existing].drop(["geometry", "neighborhood"]).to_dict(),
+            self.dataset_b.loc[id_new].drop(["geometry", "neighborhood"]).to_dict(),
+        ]
 
     def pairs_to_gdf(self) -> GeoDataFrame:
         """

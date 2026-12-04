@@ -36,6 +36,20 @@ sameplace label
 ```
 ![Example of Building Footprint Matching Tool](example.png)
 
+## Places
+Places are labeled directly from an Overture-shaped pair parquet file, as used in [tf-places-labels](https://github.com/OvertureMaps/tf-places-labels). No preprocessing step is needed:
+```bash
+sameplace label pairs.parquet   # or a directory containing *.parquet (places) and *.zip (buildings) files
+```
+
+Each row is one candidate pair: the Overture place columns (`id`, `geometry` as WKB, `names`, `addresses`, `basic_category`, `taxonomy`, `phones`, `websites`, `confidence`, `operating_status`, `sources`, ...) and the same columns prefixed with `base_`. Required columns are `id`, `geometry`, `base_id` and `base_geometry`.
+
+A pair is identified by its natural key `(id, provider, base_id, base_provider)`. The `provider` / `base_provider` columns are used if present, otherwise they are derived from `sources[0].dataset` / `base_sources[0].dataset`. Loading fails if a provider is missing or a key is not unique.
+
+Labels are stored in `labels-<dataset>.csv` next to the input (one row per vote: `id, provider, base_id, base_provider, label, notes, username, time`). The aggregated download (`/download-results`, `labeled-pairs.csv`) has one row per labeled pair with the four key columns, per-label counts, the consensus `label` and annotator `notes`, so it joins 1:1 back to the input data on the key columns.
+
+Places label files from earlier versions (with synthetic `id_existing` / `id_new` ids) are not supported.
+
 
 ## Dockerized approach
 > Prerequisites
@@ -53,6 +67,12 @@ docker-compose up
 Install dev dependencies using [poetry](https://python-poetry.org/):
 ```bash
 poetry install --only dev
+```
+
+Run the tests:
+```bash
+poetry install --with dev
+poetry run pytest
 ```
 
 Install git pre-commit hooks:

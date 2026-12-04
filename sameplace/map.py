@@ -1,3 +1,4 @@
+import html
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import geopandas as gpd
 from sameplace.state import State
 from sameplace import spatial
 from sameplace.candidate_pairs import CandidatePairs
+from sameplace.place_pairs import MISSING
 
 BUILDING_LAYER_COLORS = {
     "map": {
@@ -94,22 +96,23 @@ def create_buildings_neighborhood_tutorial_html(filepath: str) -> None:
     m.save(filepath)
 
 
-def create_places_pair_html(state: State, id_existing: str, id_new: str, filepath: Path) -> None:
+def create_places_pair_html(state: State, key: tuple, filepath: Path) -> None:
     """
     Create a Folium HTML map for a candidate pair of places.
     """
     if filepath.is_file():
         return
 
-    candidate_pair = state.get_candidate_pair(id_existing, id_new)
+    candidate_pair = state.get_candidate_pair(key)
+    attr_existing, attr_new = state.get_candidate_attr(key)
     loc_existing = candidate_pair["geometry_existing"].centroid
     loc_new = candidate_pair["geometry_new"].centroid
 
     bounds = spatial.bounds(loc_existing, loc_new)
     m = _initialize_map(bounds=bounds, baselayer="OpenStreetMap")
 
-    _add_places_marker(m, (loc_existing.y, loc_existing.x), "blue")
-    _add_places_marker(m, (loc_new.y + 1e-5, loc_new.x + 1e-5), "purple")
+    _add_places_marker(m, (loc_existing.y, loc_existing.x), "blue", _place_tooltip(attr_existing))
+    _add_places_marker(m, (loc_new.y + 1e-5, loc_new.x + 1e-5), "purple", _place_tooltip(attr_new))
     _disable_leaflet_click_outline(m)
     _inject_custom_js(m)
 
@@ -118,14 +121,15 @@ def create_places_pair_html(state: State, id_existing: str, id_new: str, filepat
     m.save(filepath)
 
 
-def create_buildings_pair_html(state: State, id_existing: str, id_new: str, filepath: Path) -> None:
+def create_buildings_pair_html(state: State, key: tuple, filepath: Path) -> None:
     """
     Create a Folium HTML map for a candidate pair of buildings.
     """
     if filepath.is_file():
         return
 
-    candidate_pair = state.get_candidate_pair(id_existing, id_new)
+    id_existing, id_new = key
+    candidate_pair = state.get_candidate_pair(key)
 
     c = candidate_pair["geometry_new"].centroid
     existing_buildings = state.get_existing_features_near(c)
@@ -230,11 +234,17 @@ def _initialize_map(location: tuple[float, float] = None, zoom_level: int = None
     return m
 
 
-def _add_places_marker(m: folium.Map, location: tuple[float, float], color: str) -> None:
+def _add_places_marker(m: folium.Map, location: tuple[float, float], color: str, tooltip: Optional[str] = None) -> None:
     folium.Marker(
         location=location,
+        tooltip=tooltip,
         icon=folium.Icon(color=color, icon="circle", prefix="fa"),
     ).add_to(m)
+
+
+def _place_tooltip(attr: dict) -> Optional[str]:
+    lines = [attr.get(k) for k in ("name", "category", "provider")]
+    return "<br>".join(html.escape(str(v)) for v in lines if v not in (None, "", MISSING)) or None
 
 
 def _add_tutorial_marker(m: folium.Map, location: tuple[float, float]) -> None:

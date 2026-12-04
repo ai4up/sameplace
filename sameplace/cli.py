@@ -17,7 +17,7 @@ def cli() -> None:
     "-r",
     default=0,
     type=int,
-    help="Number of redundant annotations per building pair."
+    help="Number of redundant annotations per pair."
 )
 @click.option(
     "--consensus-margin",
@@ -28,9 +28,10 @@ def cli() -> None:
 )
 def label(path: str, annotation_redundancy: int, consensus_margin: int) -> None:
     """
-    Start the labeling of building pairs.
+    Start the labeling of building or place pairs.
 
-    PATH to the dataset of building pairs.
+    PATH to a dataset file or a directory of datasets: building candidate pairs (*.zip, created with
+    create-labeling-dataset) or Overture-shaped place pairs (*.parquet).
     """
     click.echo("Starting browser app...")
     app.start_locally(path, annotation_redundancy, consensus_margin)

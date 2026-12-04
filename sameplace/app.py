@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -197,61 +198,68 @@ def start_session():
 @bp.get("/<ft:ft>/label")
 @bp.get("/<ft:ft>/label/<int:idx>")
 @bp.get("/<ft:ft>/label/<id_existing>/<id_new>")
-def label_pair(**kwargs) -> Response:
-    return _render_pair(**kwargs)
+def label_pair(idx: int = 0, **path_key) -> Response:
+    return _render_pair(idx=idx, path_key=path_key)
 
 
 @bp.get("/<ft:ft>/review")
 @bp.get("/<ft:ft>/review/<int:idx>")
 @bp.get("/<ft:ft>/review/<id_existing>/<id_new>")
-def review_pair(**kwargs) -> Response:
-    return _render_pair(**kwargs, mode="review")
+def review_pair(idx: int = 0, **path_key) -> Response:
+    return _render_pair(idx=idx, path_key=path_key, mode="review")
 
 
-def _render_pair(idx: int = 0, id_existing: str = None, id_new: str = None, mode: str = None) -> Response:
+def _render_pair(idx: int = 0, path_key: Optional[Dict[str, str]] = None, mode: str = None) -> Response:
     """
-    Display a map of a candidate building pair for manual labeling.
+    Display a map of a candidate pair for manual labeling.
+
+    The pair is identified by its key columns, given as path segments (buildings: /<id_existing>/<id_new>)
+    or as query parameters (places: ?id=..&provider=..&base_id=..&base_provider=..).
     """
     S = _get_state()
     username = session.get("username")
     mode = mode or session.get("label_mode")
     dataset = session.get("dataset")
 
-    if id_existing is None or id_new is None:
-        id_existing, id_new = S.get_next_pair(mode, username, i=idx)
+    if g.ft not in ["buildings", "places"]:
+        return render_template("info.html", message=f"Not (yet) supported for {g.ft}."), 404
 
-    if id_existing is None:
+    if S.data.feature_type != g.ft:
+        return render_template("error.html", message=f"Dataset does not conform to {g.ft} schema"), 404
+
+    try:
+        key = S.key_from({**request.args.to_dict(), **(path_key or {})})
+    except ValueError as e:
+        return render_template("error.html", message=str(e)), 400
+
+    if key is None:
+        key = S.get_next_pair(mode, username, i=idx)
+
+    if key is None:
         S.store_results()
         return render_template("success.html")
 
-    if not S.valid_pair(id_existing, id_new):
-        return render_template("error.html", message=f"Candidate pair ({id_existing}, {id_new}) not found"), 404
+    if not S.valid_pair(key):
+        return render_template("error.html", message=f"Candidate pair {S.key_dict(key)} not found"), 404
 
     if g.ft == "buildings":
-        if S.data.feature_type != "buildings":
-            return render_template("error.html", message="Dataset does not conform to building schema"), 404
-
         map_creation_func = map.create_buildings_pair_html
         attr = None
-    elif g.ft == "places":
-        map_creation_func = map.create_places_pair_html
-        attr = S.get_candidate_attr(id_existing, id_new)
     else:
-        return render_template("info.html", message=f"Not (yet) supported for {g.ft}."), 404
+        map_creation_func = map.create_places_pair_html
+        attr = S.get_candidate_attr(key)
 
-    name = _unq_name(dataset, id_existing, id_new)
-    fp = current_app.maps_dir / f"{g.ft}_pair_{name}.html"
-    map_creation_func(S, id_existing, id_new, fp)
+    fp = current_app.maps_dir / _map_file_name(g.ft, dataset, key)
+    map_creation_func(S, key, fp)
 
-    subsequent_pair = S.get_next_pair(mode, username, i=idx+1)
-    if subsequent_pair[0]:
-        current_app.logger.debug(f"Pre-generating HTML map for candidate pair {subsequent_pair}")
-        next_name = _unq_name(dataset, *subsequent_pair)
-        next_fp = current_app.maps_dir / f"{g.ft}_pair_{next_name}.html"
-        executor.submit(map_creation_func, S, *subsequent_pair, next_fp)
+    subsequent_key = S.get_next_pair(mode, username, i=idx+1)
+    if subsequent_key is not None:
+        current_app.logger.debug(f"Pre-generating HTML map for candidate pair {subsequent_key}")
+        next_fp = current_app.maps_dir / _map_file_name(g.ft, dataset, subsequent_key)
+        executor.submit(map_creation_func, S, subsequent_key, next_fp)
 
     if mode == "review":
-        label, counts, notes = S.get_labeling_details(id_existing, id_new)
+        label, counts, notes = S.get_labeling_details(key)
         return render_template(
             "labeling_review_pair.html",
             idx=idx,
@@ -266,8 +274,7 @@ def _render_pair(idx: int = 0, id_existing: str = None, id_new: str = None, mode
 
     return render_template(
         "labeling_show_pair.html",
-        id_existing=id_existing,
-        id_new=id_new,
+        pair_key=S.key_dict(key),
         attr=attr,
         map_file=fp.name,
         user_stats=S.get_top_labelers(),
@@ -326,15 +333,24 @@ def store_label() -> Response:
     """
     username = session.get("username")
     mode = session.get("label_mode")
-    id_existing = request.form.get("id_existing")
-    id_new = request.form.get("id_new")
     match = request.form.get("match")
     notes = request.form.get("notes")
 
     S = _get_state()
-    S.add_result(id_existing, id_new, match, username, notes)
-    next_pair = S.get_next_pair(mode, username)
-    next_url = url_for("labeling.label_pair", id_existing=next_pair[0], id_new=next_pair[1])
+    try:
+        key = S.key_from(request.form)
+    except ValueError as e:
+        return str(e), 400
+
+    if key is None:
+        return f"Missing pair key, expected all of: {S.key_cols}", 400
+
+    if not S.valid_pair(key):
+        return f"Candidate pair {S.key_dict(key)} not found", 404
+
+    S.add_result(key, match, username, notes)
+    next_key = S.get_next_pair(mode, username)
+    next_url = url_for("labeling.label_pair", **(S.key_dict(next_key) if next_key else {}))
 
     return redirect(next_url, code=303)
 
@@ -432,8 +448,10 @@ def _update_matches(candidate_pairs: DataFrame, matches: List[Dict], label: str,
     return candidate_pairs
 
 
-def _unq_name(dataset: str, id_existing: str, id_new: str) -> str:
-    return f"{dataset}_{id_existing}_{id_new}"
+def _map_file_name(ft: str, dataset: str, key: tuple) -> str:
+    # Natural ids may contain arbitrary characters, so hash them for a safe file name
+    digest = hashlib.sha1(json.dumps([dataset, *[str(v) for v in key]]).encode()).hexdigest()[:20]
+    return f"{ft}_pair_{dataset}_{digest}.html"
 
 
 def _summarize_labels(counts: dict) -> str:
