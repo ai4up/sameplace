@@ -169,7 +169,7 @@ class State:
 
     def add_result(self, key: PairKey, label: str, username: str, notes: str) -> None:
         """
-        Store a labeling decision for a candidate pair.
+        Store a labeling decision for a candidate pair, replacing the user's earlier decision for it.
         """
         labels = PLACES_LABELS if self._is_places else BUILDINGS_LABELS
         if label not in labels:
@@ -183,6 +183,10 @@ class State:
             "username": username,
             "time": datetime.now().isoformat(timespec="milliseconds")
         }
+        self.results = [
+            r for r in self.results
+            if not (self._result_key(r) == tuple(key) and r["username"] == username)
+        ]
         self.results.append({c: result[c] for c in self.result_cols})
         self.store_results()
 
