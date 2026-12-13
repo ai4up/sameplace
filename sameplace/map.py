@@ -39,12 +39,28 @@ BUILDING_LAYER_COLORS = {
 
 def create_places_pair_tutorial_html(filepath: str) -> None:
     """
-    Create a demo Folium HTML map with an example candidate pair and an instruction text.
+    Create a demo Folium HTML map with an example candidate pair of places.
     """
-    m = _initialize_map(location=(18.4482, -66.076), zoom_level=19)
+    loc_a = (18.44785, -66.07627)
+    loc_b = (18.44783, -66.07578)
+    m = _initialize_map(location=(18.44784, -66.07602), zoom_level=18, baselayer="OpenStreetMap")
 
-    _add_places_marker(m, (18.44785, -66.07627), "blue")
-    _add_places_marker(m, (18.44783, -66.07578), "purple")
+    _add_places_connection(m, loc_a, loc_b, "52 m")
+    _add_places_marker(
+        m,
+        loc_a,
+        "A",
+        "#3b5bdb",
+        _place_tooltip({"name": "Cafe Del Sol", "taxonomy": "coffee_shop", "provider": "meta"}, badge="A", color="#3b5bdb"),
+    )
+    _add_places_marker(
+        m,
+        loc_b,
+        "B",
+        "#0d9488",
+        _place_tooltip({"name": "Café del Sol", "taxonomy": "cafe", "provider": "osm"}, badge="B", color="#0d9488"),
+    )
+    _add_places_map_chrome(m, bounds=[list(loc_a), list(loc_b)], interactive=False)
 
     m.save(filepath)
 
@@ -108,13 +124,42 @@ def create_places_pair_html(state: State, key: tuple, filepath: Path) -> None:
     loc_existing = candidate_pair["geometry_existing"].centroid
     loc_new = candidate_pair["geometry_new"].centroid
 
-    bounds = spatial.bounds(loc_existing, loc_new)
-    m = _initialize_map(bounds=bounds, baselayer="OpenStreetMap")
+    dist_m = spatial.haversine_distance_m(loc_existing, loc_new)
+    dist_label = spatial.format_distance(dist_m)
+    pt_a = (loc_existing.y, loc_existing.x)
+    pt_b = (loc_new.y, loc_new.x)
 
-    _add_places_marker(m, (loc_existing.y, loc_existing.x), "blue", _place_tooltip(attr_existing))
-    _add_places_marker(m, (loc_new.y + 1e-5, loc_new.x + 1e-5), "purple", _place_tooltip(attr_new))
+    if dist_m < 15:
+        mid = ((pt_a[0] + pt_b[0]) / 2, (pt_a[1] + pt_b[1]) / 2)
+        m = _initialize_map(location=mid, zoom_level=18, baselayer="OpenStreetMap")
+        bounds = [[mid[0] - 0.00045, mid[1] - 0.00045], [mid[0] + 0.00045, mid[1] + 0.00045]]
+    else:
+        bounds = spatial.bounds(loc_existing, loc_new)
+        m = _initialize_map(bounds=bounds, baselayer="OpenStreetMap")
+
+    # Separate pins visually by a few pixels when they share the exact same coordinate so both remain visible
+    same_spot = dist_m < 4
+    if dist_m >= 5:
+        _add_places_connection(m, pt_a, pt_b, dist_label if dist_m >= 40 else None)
+
+    _add_places_marker(
+        m,
+        pt_a,
+        "A",
+        "#3b5bdb",
+        _place_tooltip(attr_existing, badge="A", color="#3b5bdb"),
+        anchor_offset=(-12, 0) if same_spot else (0, 0),
+    )
+    _add_places_marker(
+        m,
+        pt_b,
+        "B",
+        "#0d9488",
+        _place_tooltip(attr_new, badge="B", color="#0d9488"),
+        anchor_offset=(12, 0) if same_spot else (0, 0),
+    )
     _disable_leaflet_click_outline(m)
-    _inject_custom_js(m)
+    _add_places_map_chrome(m, bounds=bounds, interactive=True)
 
     folium.LayerControl(collapsed=True).add_to(m)
 
@@ -234,17 +279,309 @@ def _initialize_map(location: tuple[float, float] = None, zoom_level: int = None
     return m
 
 
-def _add_places_marker(m: folium.Map, location: tuple[float, float], color: str, tooltip: Optional[str] = None) -> None:
+def _add_places_marker(
+    m: folium.Map,
+    location: tuple[float, float],
+    label: str,
+    color: str,
+    tooltip: Optional[str] = None,
+    anchor_offset: tuple[int, int] = (0, 0),
+) -> None:
+    dx, dy = anchor_offset
+    pin_html = f"""
+    <div class="sp-pin sp-pin-{label.lower()}" data-pin="{label}" style="--pin-color: {color};">
+      <svg width="34" height="42" viewBox="0 0 34 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M17 1C8.716 1 2 7.716 2 16c0 10.2 13.05 22.86 14.37 24.11a.92.92 0 0 0 1.26 0C18.95 38.86 32 26.2 32 16 32 7.716 25.284 1 17 1Z"
+              fill="{color}" stroke="#ffffff" stroke-width="2.5"/>
+        <text x="17" y="21" text-anchor="middle" fill="#ffffff"
+              font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+              font-size="13.5" font-weight="700">{html.escape(label)}</text>
+      </svg>
+    </div>
+    """
     folium.Marker(
         location=location,
-        tooltip=tooltip,
-        icon=folium.Icon(color=color, icon="circle", prefix="fa"),
+        tooltip=folium.Tooltip(tooltip, direction="top", offset=(0, -34), sticky=False) if tooltip else None,
+        icon=folium.DivIcon(
+            html=pin_html,
+            icon_size=(34, 42),
+            icon_anchor=(17 - dx, 41 - dy),
+            class_name="sp-pin-wrapper",
+        ),
     ).add_to(m)
 
 
-def _place_tooltip(attr: dict) -> Optional[str]:
-    lines = [attr.get(k) for k in ("name", "taxonomy", "provider")]
-    return "<br>".join(html.escape(str(v)) for v in lines if v not in (None, "", MISSING)) or None
+def _add_places_connection(
+    m: folium.Map,
+    loc_a: tuple[float, float],
+    loc_b: tuple[float, float],
+    distance_label: Optional[str] = None,
+) -> None:
+    folium.PolyLine(
+        locations=[loc_a, loc_b],
+        color="#334155",
+        weight=2,
+        opacity=0.65,
+        dash_array="5, 6",
+    ).add_to(m)
+    if not distance_label:
+        return
+    mid = ((loc_a[0] + loc_b[0]) / 2, (loc_a[1] + loc_b[1]) / 2)
+    badge_html = f'<div class="sp-dist-badge">{html.escape(distance_label)}</div>'
+    folium.Marker(
+        location=mid,
+        interactive=False,
+        icon=folium.DivIcon(
+            html=badge_html,
+            icon_size=(0, 0),
+            icon_anchor=(0, 0),
+            class_name="sp-dist-wrapper",
+        ),
+    ).add_to(m)
+
+
+def _add_places_map_chrome(m: folium.Map, bounds: list[list[float]], interactive: bool = True) -> None:
+    _inject_css(m, """
+    .sp-pin-wrapper {
+        background: transparent;
+        border: none;
+    }
+    .sp-pin {
+        filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.28));
+        transition: transform 0.16s ease, filter 0.16s ease;
+        transform-origin: 50% 95%;
+    }
+    .sp-pin:hover,
+    .sp-pin.is-emphasized {
+        transform: scale(1.16);
+        filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.36));
+    }
+    .sp-dist-wrapper {
+        background: transparent;
+        border: none;
+        pointer-events: none;
+    }
+    .sp-dist-badge {
+        display: inline-block;
+        transform: translate(-50%, -50%);
+        background: rgba(255, 255, 255, 0.94);
+        color: #1e293b;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        border-radius: 999px;
+        padding: 2px 8px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 11px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    }
+    .leaflet-tooltip {
+        background: rgba(15, 23, 42, 0.95);
+        color: #f8fafc;
+        border: none;
+        border-radius: 8px;
+        padding: 7px 10px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+    .leaflet-tooltip-top::before {
+        border-top-color: rgba(15, 23, 42, 0.95);
+    }
+    .sp-tt-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+    }
+    .sp-tt-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 17px;
+        height: 17px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        color: #fff;
+        flex: none;
+    }
+    .sp-tt-meta {
+        color: #cbd5e1;
+        font-size: 11px;
+        margin-top: 2px;
+    }
+    .sp-map-toolbar {
+        position: fixed;
+        bottom: 14px;
+        left: 14px;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .sp-map-seg {
+        display: inline-flex;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 9px;
+        padding: 3px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+    .sp-map-btn {
+        appearance: none;
+        border: none;
+        background: transparent;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .sp-map-btn:hover {
+        color: #0f172a;
+        background: #f1f5f9;
+    }
+    .sp-map-btn.is-active {
+        background: #1e2460;
+        color: #ffffff;
+    }
+    .sp-map-recenter {
+        appearance: none;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(255, 255, 255, 0.96);
+        color: #334155;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 7px 11px;
+        border-radius: 9px;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .sp-map-recenter:hover {
+        background: #f8fafc;
+        color: #0f172a;
+    }
+    .leaflet-control-layers {
+        border: 1px solid rgba(148, 163, 184, 0.35) !important;
+        border-radius: 9px !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
+    }
+    .leaflet-bar {
+        border: 1px solid rgba(148, 163, 184, 0.35) !important;
+        border-radius: 9px !important;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
+    }
+    """)
+
+    if not interactive:
+        return
+
+    _inject_var(m, "map", m.get_name())
+    _inject_var(m, "initialBounds", json.dumps(bounds))
+    _inject_element(m, """
+    <div class="sp-map-toolbar" role="toolbar" aria-label="Map controls">
+      <div class="sp-map-seg" role="group" aria-label="Basemap">
+        <button type="button" class="sp-map-btn is-active" id="spBtnStreet">Map</button>
+        <button type="button" class="sp-map-btn" id="spBtnSat">Satellite</button>
+      </div>
+      <button type="button" class="sp-map-recenter" id="spBtnRecenter" title="Recenter on pair (C)">Recenter</button>
+    </div>
+    <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const btnStreet = document.getElementById("spBtnStreet");
+      const btnSat = document.getElementById("spBtnSat");
+      const btnRecenter = document.getElementById("spBtnRecenter");
+      let isSat = false;
+
+      function setMode(sat) {
+        if (!window.map) return;
+        isSat = sat;
+        const baseLayers = [window.osm, window.cartoPositron, window.esriSatellite, window.esriTopo];
+        baseLayers.forEach(function (l) {
+          if (l && window.map.hasLayer(l)) window.map.removeLayer(l);
+        });
+        const target = sat ? window.esriSatellite : window.osm;
+        if (target) window.map.addLayer(target);
+        btnStreet.classList.toggle("is-active", !sat);
+        btnSat.classList.toggle("is-active", sat);
+      }
+
+      function recenter() {
+        if (!window.map || !window.initialBounds) return;
+        window.map.fitBounds(window.initialBounds, { padding: [56, 56], maxZoom: 19 });
+      }
+
+      btnStreet.addEventListener("click", function () { setMode(false); });
+      btnSat.addEventListener("click", function () { setMode(true); });
+      btnRecenter.addEventListener("click", recenter);
+
+      window.addEventListener("message", function (event) {
+        if (event.origin !== window.location.origin) return;
+        const data = event.data || {};
+        if (data.type === "sameplace:toggle-satellite") {
+          setMode(!isSat);
+        } else if (data.type === "sameplace:recenter") {
+          recenter();
+        } else if (data.type === "sameplace:highlight-pin") {
+          document.querySelectorAll(".sp-pin").forEach(function (el) {
+            el.classList.toggle("is-emphasized", el.dataset.pin === data.pin);
+          });
+        }
+      });
+
+      // Forward labeling keyboard shortcuts pressed while the map iframe has focus
+      document.addEventListener("keydown", function (event) {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const forwardKeys = [
+          "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+          "Enter", "Escape", "Backspace", "?", "/", "1", "2", "g", "G", "s", "S", "c", "C", "n", "N", "r", "R"
+        ];
+        if (forwardKeys.includes(event.key)) {
+          event.preventDefault();
+          if (event.key === "s" || event.key === "S") {
+            setMode(!isSat);
+          } else if (event.key === "c" || event.key === "C") {
+            recenter();
+          } else {
+            window.parent.postMessage({ type: "sameplace:keydown", key: event.key }, window.location.origin);
+          }
+        }
+      });
+    });
+    </script>
+    """)
+
+
+def _place_tooltip(attr: dict, badge: Optional[str] = None, color: str = "#3b5bdb") -> Optional[str]:
+    name = attr.get("name")
+    taxonomy = attr.get("taxonomy")
+    provider = attr.get("provider")
+    has_name = name not in (None, "", MISSING)
+    meta_parts = [
+        str(v).replace("_", " ") if idx == 0 else str(v)
+        for idx, v in enumerate((taxonomy, provider))
+        if v not in (None, "", MISSING)
+    ]
+    if not has_name and not meta_parts:
+        return None
+    parts = []
+    if badge:
+        head = f'<span class="sp-tt-badge" style="background:{color};">{html.escape(badge)}</span>'
+        title = html.escape(str(name)) if has_name else "Unnamed record"
+        parts.append(f'<div class="sp-tt-head">{head}<span>{title}</span></div>')
+    elif has_name:
+        parts.append(f'<div class="sp-tt-head">{html.escape(str(name))}</div>')
+    if meta_parts:
+        parts.append(f'<div class="sp-tt-meta">{html.escape(", ".join(meta_parts))}</div>')
+    return "".join(parts)
 
 
 def _add_tutorial_marker(m: folium.Map, location: tuple[float, float]) -> None:
