@@ -1,20 +1,24 @@
 {% extends "base.html" %}
 
 {% block title %}Error{% endblock %}
-{% block body_class %}page-centered{% endblock %}
+{% block body_class %}{{ 'page-centered' if g.ft == 'buildings' else 'sp-body sp-centered-body' }}{% endblock %}
 
 {% block body %}
+  {% if g.ft == 'buildings' %}
   <div class="info-box error">
     <h1>⚠️ Something went wrong</h1>
-    <p>
-      {{ message or 'An unexpected error occurred.' }}
-    </p>
-
+    <p>{{ message or 'An unexpected error occurred.' }}</p>
     <div class="info-button-group">
-      <a href="{{ url_for('labeling.root') }}"
-         class="info-button">
-        Back to Start
-      </a>
+      <a href="{{ url_for('labeling.root') }}" class="info-button">Back to Start</a>
     </div>
   </div>
+  {% else %}
+  <div class="sp-status-card">
+    <h1>Something went wrong</h1>
+    <p>{{ message or 'An unexpected error occurred.' }}</p>
+    <div class="sp-status-actions">
+      <a href="{{ url_for('labeling.root') }}" class="sp-status-btn">Back to Start</a>
+    </div>
+  </div>
+  {% endif %}
 {% endblock %}

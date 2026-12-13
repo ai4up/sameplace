@@ -1,3 +1,4 @@
+import math
 from typing import Tuple, List
 
 from pyproj import Transformer
@@ -139,6 +140,30 @@ def bounds(*geoms: BaseGeometry) -> list[list[float]]:
     bounds = unary_union(geoms).bounds
 
     return [[bounds[1], bounds[0]], [bounds[3], bounds[2]]]
+
+
+def haversine_distance_m(p1: Point, p2: Point) -> float:
+    """
+    Great-circle distance in meters between two WGS84 (lon, lat) shapely points.
+    """
+    radius_m = 6_371_000.0
+    lat1, lon1 = math.radians(p1.y), math.radians(p1.x)
+    lat2, lon2 = math.radians(p2.y), math.radians(p2.x)
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * radius_m * math.asin(min(1.0, math.sqrt(a)))
+
+
+def format_distance(meters: float) -> str:
+    """Format a distance in meters into a concise human-readable label."""
+    if meters < 1:
+        return "Same spot"
+    if meters < 1000:
+        return f"{round(meters)} m"
+    if meters < 10_000:
+        return f"{meters / 1000:.1f} km"
+    return f"{round(meters / 1000)} km"
 
 
 def connect_with_lines(gdf1: GeoDataFrame, gdf2: GeoDataFrame) -> GeoDataFrame:

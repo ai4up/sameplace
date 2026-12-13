@@ -2,9 +2,58 @@
 
 {% block title %}Review Pairs{% endblock %}
 
+{% block places_panel %}
+<div class="sp-panel-scroll">
+  <section class="sp-review-strip" aria-label="Consensus summary">
+    <span class="sp-verdict-badge {{ label_code or 'none' }}">{{ label_name }}</span>
+    <div class="sp-vote-counts" aria-label="Vote breakdown">
+      {% for item in review_counts %}
+      <span class="{{ 'has-votes' if item.count > 0 else '' }}">{{ item.label }}: {{ item.count }}</span>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if label_notes %}
+  <div class="sp-review-notes">
+    <div id="review-notes-content" class="sp-review-notes-text">{{ label_notes }}</div>
+    <span class="copy-wrap">
+      <button type="button" class="copy-button" command="--copy" commandfor="review-notes-content" aria-label="Copy annotator notes">
+        <svg class="icon-copy" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <svg class="icon-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </button>
+      <span class="copy-tip" role="status"></span>
+    </span>
+  </div>
+  {% endif %}
+
+  {% if attr and attr|length > 0 %}
+    {% include "places_comparison.html" %}
+  {% endif %}
+</div>
+
+<div class="sp-dock" aria-label="Review navigation">
+  <div class="sp-dock-form">
+    <button type="button" class="sp-nav-btn" onclick="previousPair()" {% if not has_prev %}disabled{% endif %}>
+      <kbd class="sp-kbd">&larr;</kbd> Previous
+    </button>
+    <button type="button" class="sp-nav-btn" onclick="relabel()" title="Relabel this pair (R)">
+      Relabel <kbd class="sp-kbd">R</kbd>
+    </button>
+    <button type="button" class="sp-nav-btn sp-nav-btn-primary" onclick="nextPair()" {% if not has_next %}disabled{% endif %}>
+      Next <kbd class="sp-kbd sp-kbd-on-dark">&rarr;</kbd>
+    </button>
+  </div>
+</div>
+{% endblock %}
+
 {% block body %}
 {{ super() }}
-
+{% if g.ft != "places" %}
 <div id="buttons">
     <button class="btn btn-unsure" onclick="previousPair()">Previous</button>
     <button class="btn btn-no-match" onclick="relabel()">Relabel</button>
@@ -34,18 +83,79 @@
     {% endif %}
 </span>
 
-
-
 {% if attr and attr|length > 0 %}
     {% include "attr_table.html" %}
 {% endif %}
-
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 {{ super() }}
+{% set places = g.ft == "places" %}
 
 <script type="text/javascript">
+    const HAS_PREV = {{ 'true' if has_prev else 'false' }};
+    const HAS_NEXT = {{ 'true' if has_next else 'false' }};
+
+    function withUiState(url) {
+        {% if places %}
+        return window.SameplaceState ? window.SameplaceState.withState(url) : url;
+        {% else %}
+        return url;
+        {% endif %}
+    }
+
+    function relabel() {
+        window.location.href = withUiState({{ relabel_url | tojson }});
+    }
+
+    function previousPair() {
+        {% if places %}if (!HAS_PREV) return;{% endif %}
+        window.location.href = withUiState({{ feature_url('labeling.review_pair', idx=idx-1) | tojson }});
+    }
+
+    function nextPair() {
+        {% if places %}if (!HAS_NEXT) return;{% endif %}
+        window.location.href = withUiState({{ feature_url('labeling.review_pair', idx=idx+1) | tojson }});
+    }
+
+    {% if places %}
+    function handleReviewKey(key) {
+        if (window.SameplaceUI?.hasOpenModal()) {
+            if (key === 'g' || key === 'G') window.SameplaceUI.openDialog('places-guide-dialog');
+            else if (key === '?' || key === '/') window.SameplaceUI.openDialog('places-shortcuts-dialog');
+            return;
+        }
+        if (key === 'ArrowLeft' || key === 'ArrowUp') previousPair();
+        else if (key === 'ArrowRight' || key === 'ArrowDown') nextPair();
+        else if (key === 'r' || key === 'R') relabel();
+        else if (key === '1' || key === '2') window.SameplaceUI?.openMapsFor(key);
+        else if (key === 'g' || key === 'G') window.SameplaceUI?.openDialog('places-guide-dialog');
+        else if (key === '?' || key === '/') window.SameplaceUI?.openDialog('places-shortcuts-dialog');
+        else if (key === 's' || key === 'S') window.SameplaceUI?.toggleSatellite();
+        else if (key === 'c' || key === 'C') window.SameplaceUI?.recenterMap();
+    }
+
+    window.addEventListener('message', function(event) {
+        if (event.origin !== window.location.origin) return;
+        if (event.data?.type === 'sameplace:keydown') {
+            handleReviewKey(event.data.key);
+        }
+    });
+
+    document.addEventListener('keydown', function(event) {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const ae = document.activeElement;
+        const tag = ae?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae?.isContentEditable) return;
+
+        const handled = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'r', 'R', '1', '2', 'g', 'G', '?', '/', 's', 'S', 'c', 'C'];
+        if (!handled.includes(event.key)) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        handleReviewKey(event.key);
+    });
+    {% else %}
     document.addEventListener('keydown', function(event) {
         if (event.metaKey) return;
 
@@ -63,18 +173,6 @@
         }
     });
 
-    function relabel() {
-        window.location.href = {{ feature_url('labeling.label_pair', idx=idx) | tojson }};
-    }
-
-    function previousPair() {
-        window.location.href = {{ feature_url('labeling.review_pair', idx=idx-1) | tojson }};
-    }
-
-    function nextPair() {
-        window.location.href = {{ feature_url('labeling.review_pair', idx=idx+1) | tojson }};
-    }
-
     function copyNotes(el) {
         const text = el.parentElement.querySelector(".notes-tooltip")?.textContent;
         if (!text) return;
@@ -90,5 +188,6 @@
             setTimeout(() => { msg.style.opacity = "0"; msg.remove(); }, 1000);
         });
     }
+    {% endif %}
 </script>
 {% endblock %}

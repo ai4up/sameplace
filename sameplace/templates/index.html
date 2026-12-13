@@ -1,21 +1,23 @@
 {% extends "base.html" %}
 
-{% block title %}Choose Feature Type{% endblock %}
+{% block title %}sameplace — Choose Feature Type{% endblock %}
 {% block map %}{% endblock %}
-{% block body_class %}page-split{% endblock %}
+{% block body_class %}sp-body{% endblock %}
 
 {% block body %}
-<main class="split-chooser" role="main" aria-label="Choose feature type">
-  <a class="pane pane-left"
+<main class="sp-chooser" aria-label="Choose feature type">
+  <a class="sp-chooser-pane sp-chooser-pane-buildings"
      href="{{ url_for('labeling.home_pair', ft='buildings') }}"
      aria-label="Choose Buildings">
-    <span>Buildings</span>
+    <span class="sp-chooser-title">Buildings</span>
+    <span class="sp-chooser-sub">Match building footprints pair-by-pair or by neighborhood</span>
   </a>
 
-  <a class="pane pane-right"
+  <a class="sp-chooser-pane sp-chooser-pane-places"
      href="{{ url_for('labeling.home_pair', ft='places') }}"
      aria-label="Choose Places">
-    <span>Places</span>
+    <span class="sp-chooser-title">Places</span>
+    <span class="sp-chooser-sub">Compare Overture place records side-by-side with map &amp; lookup tools</span>
   </a>
 </main>
 {% endblock %}

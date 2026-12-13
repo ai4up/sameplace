@@ -1,0 +1,215 @@
+{# Reusable Places Labeling Guide Drawer & Keyboard Shortcuts Modal #}
+
+<dialog id="places-guide-dialog" class="sp-dialog sp-drawer" closedby="any" aria-labelledby="guide-dialog-title">
+  <div class="sp-dialog-head">
+    <h1 id="guide-dialog-title" class="sp-dialog-title">Places Labeling Guide</h1>
+    <button type="button" class="sp-dialog-close" data-close-dialog aria-label="Close labeling guide" autofocus>&times;</button>
+  </div>
+
+  <div class="sp-dialog-body">
+    <div class="sp-key-rule">
+      <strong>Key rule:</strong> whenever something looks off, vague, or outdated, look it up (Maps, Web search, Street View, Website) and label based on what exists in reality.
+    </div>
+
+    <section class="sp-guide-section" aria-label="Pair labels">
+      <h2 class="sp-guide-section-title">The 5 Pair Labels</h2>
+      <table class="sp-guide-table">
+        <thead>
+          <tr>
+            <th>Label</th>
+            <th>When to pick it</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="sp-label-tag match">Match</span></td>
+            <td>Both records refer to the same real place (open, temporarily closed, or permanently closed).</td>
+          </tr>
+          <tr>
+            <td><span class="sp-label-tag no_match">No match</span></td>
+            <td>Two different places, a closed place replaced by another place, a place inside a place, or only one exists.</td>
+          </tr>
+          <tr>
+            <td><span class="sp-label-tag renamed">Renamed / Rebranded</span></td>
+            <td>Confirmed same place at the same address under a new name or brand. Pick directly.</td>
+          </tr>
+          <tr>
+            <td><span class="sp-label-tag moved">Moved</span></td>
+            <td>Confirmed same place before and after relocating to a new address. Pick directly.</td>
+          </tr>
+          <tr>
+            <td><span class="sp-label-tag uncertain">Unsure</span></td>
+            <td>Missing detail or not enough evidence after looking it up (e.g. a vague record or unconfirmed change).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="sp-guide-section" aria-label="How to decide">
+      <h2 class="sp-guide-section-title">How to Decide</h2>
+      <div class="sp-principles">
+        <details class="sp-principle-item">
+          <summary>Wrong details are fine</summary>
+          <p>Typos, a slightly shifted coordinate, an old phone number, or an odd taxonomy do not stop a <strong>Match</strong> when both records clearly refer to the same place. Spelling tweaks, word order, and translations still match.</p>
+        </details>
+        <details class="sp-principle-item">
+          <summary>Changes over time</summary>
+          <p>Same place temporarily or permanently closed &rarr; <strong>Match</strong>. Closed place replaced by a different place &rarr; <strong>No match</strong>. Confirmed rename/rebrand or move &rarr; <strong>Renamed / Rebranded</strong> or <strong>Moved</strong> directly; unconfirmed &rarr; <strong>Unsure</strong>.</p>
+        </details>
+        <details class="sp-principle-item">
+          <summary>Vague, sparse, or conflicting details</summary>
+          <p>Pick <strong>Match</strong> if both records clearly refer to one single real place. If a vague record could fit several places at the same address, pick <strong>Unsure</strong>. If a record mixes details from two different places, pick <strong>No match</strong>.</p>
+        </details>
+        <details class="sp-principle-item">
+          <summary>Trust your judgement on taxonomy</summary>
+          <p>Taxonomy is generally unreliable and should not block a <strong>Match</strong>, except when it is the key clue separating two distinct places on site (e.g. gas station vs. convenience store, EV charging station vs. store).</p>
+        </details>
+        <details class="sp-principle-item">
+          <summary>Non-existent places (&ldquo;junk&rdquo;)</summary>
+          <p>If both records clearly match each other, pick <strong>Match</strong>; otherwise (including when only one exists in reality), pick <strong>No match</strong>. If shared phone or website makes an undocumented change plausible, pick <strong>Unsure</strong>.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="sp-guide-section" aria-label="Examples and edge cases">
+      <h2 class="sp-guide-section-title">Examples &amp; Edge Cases</h2>
+      <div class="sp-tabs">
+        <div class="sp-tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Example categories">
+          <button type="button" class="sp-tab" role="tab" id="gtab-names" data-tab-panel="gpanel-names" aria-selected="true" focusgroupstart tabindex="0">Names</button>
+          <button type="button" class="sp-tab" role="tab" id="gtab-time" data-tab-panel="gpanel-time" aria-selected="false" tabindex="-1">Over time</button>
+          <button type="button" class="sp-tab" role="tab" id="gtab-site" data-tab-panel="gpanel-site" aria-selected="false" tabindex="-1">Same site</button>
+          <button type="button" class="sp-tab" role="tab" id="gtab-vague" data-tab-panel="gpanel-vague" aria-selected="false" tabindex="-1">Vague &amp; junk</button>
+          <button type="button" class="sp-tab" role="tab" id="gtab-edge" data-tab-panel="gpanel-edge" aria-selected="false" tabindex="-1">Edge cases</button>
+        </div>
+
+        <div class="sp-tabpanels">
+          <div class="sp-tabpanel" role="tabpanel" id="gpanel-names" aria-labelledby="gtab-names" tabindex="0">
+            <div class="sp-tabpanel-body">
+              <table class="sp-guide-table">
+                <thead><tr><th>Record A / Record B</th><th>Reality</th><th>Label</th></tr></thead>
+                <tbody>
+                  <tr><td>minuteKey vs. Minute Key (King Rd 1625)</td><td>Same kiosk; capitalization differs</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Grand Cafe vs. Cafe Grand (Main St 12)</td><td>Same cafe, swapped word order</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Statue of Liberty vs. Freiheitsstatue</td><td>Same landmark in German</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Warung Sari (No. 12) vs. Sari Kitchen (No. 21)</td><td>One restaurant at 12; 21 is a typo</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Starbucks (King Rd 1625) vs. Starbucks (Main St 20)</td><td>Two different open branches</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="sp-tabpanel" role="tabpanel" id="gpanel-time" aria-labelledby="gtab-time" hidden="until-found">
+            <div class="sp-tabpanel-body">
+              <table class="sp-guide-table">
+                <thead><tr><th>Record A / Record B</th><th>Reality</th><th>Label</th></tr></thead>
+                <tbody>
+                  <tr><td>Bella Pasta (temp. closed) vs. Bella Pasta (open)</td><td>Same restaurant renovating</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Old Bakery vs. The Old Bakery (Main St 5)</td><td>Same permanently closed bakery</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Old Bakery vs. Fresh Nails (Main St 5)</td><td>Closed bakery replaced by nail salon</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                  <tr><td>Lisa's Cafe vs. Anna's Cafe (Hauptstr. 10a)</td><td>Online evidence confirms rename</td><td><span class="sp-label-tag renamed">Renamed / Rebranded</span></td></tr>
+                  <tr><td>Lisa's Cafe vs. Anna's Cafe (Hauptstr. 10a)</td><td>Only Anna's found; rename unconfirmed</td><td><span class="sp-label-tag uncertain">Unsure</span></td></tr>
+                  <tr><td>Anna's Cafe (Lindenstr. 99 vs. Hauptstr. 10a)</td><td>Website confirms move (unconfirmed &rarr; Unsure)</td><td><span class="sp-label-tag moved">Moved</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="sp-tabpanel" role="tabpanel" id="gpanel-site" aria-labelledby="gtab-site" hidden="until-found">
+            <div class="sp-tabpanel-body">
+              <table class="sp-guide-table">
+                <thead><tr><th>Record A / Record B</th><th>Reality</th><th>Label</th></tr></thead>
+                <tbody>
+                  <tr><td>Citizens Bank vs. Citizens Bank ATM</td><td>Bank branch and its ATM</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                  <tr><td>Dr. Su, Cardiologist vs. St. Anna Hospital</td><td>Doctor inside a hospital</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                  <tr><td>Alex Miller - UnitedHealth vs. UnitedHealth</td><td>Individual agent inside an agency</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                  <tr><td>Publix Pharmacy vs. Publix Super Market</td><td>Named counter inside supermarket</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                  <tr><td>Toyota Showroom vs. Toyota Service</td><td>Showroom vs. repair center</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                  <tr><td>Autohaus Schmidt (Audi vs. VW)</td><td>1 combined &rarr; Match; 2 separate &rarr; No match; unclear &rarr; Unsure</td><td>Depends</td></tr>
+                  <tr><td>Speedway (gas station vs. convenience store)</td><td>1 combined &rarr; Match; 2 distinct on site &rarr; No match</td><td>Depends</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="sp-tabpanel" role="tabpanel" id="gpanel-vague" aria-labelledby="gtab-vague" hidden="until-found">
+            <div class="sp-tabpanel-body">
+              <table class="sp-guide-table">
+                <thead><tr><th>Record A / Record B</th><th>Reality</th><th>Label</th></tr></thead>
+                <tbody>
+                  <tr><td>Zapatería vs. Zapatería Marmar (Av. Españita 601)</td><td>Two shoe shops at 601</td><td><span class="sp-label-tag uncertain">Unsure</span></td></tr>
+                  <tr><td>Zapatería vs. Zapatería Marmar (Av. Españita 601)</td><td>Only one shoe shop at 601</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Corner Bakery vs. Sunny Side Bistro (120 Market St)</td><td>Only Corner Bakery exists (B is junk)</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                  <tr><td>Xyz 999 Test vs. Xyz 999 Test (120 Market St)</td><td>Neither exists, but records match each other</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="sp-tabpanel" role="tabpanel" id="gpanel-edge" aria-labelledby="gtab-edge" hidden="until-found">
+            <div class="sp-tabpanel-body">
+              <table class="sp-guide-table">
+                <thead><tr><th>Record A / Record B</th><th>Reality</th><th>Label</th></tr></thead>
+                <tbody>
+                  <tr><td>Coinstar vs. Coinstar ATM</td><td>ATM-only brand, no bank branch</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Citizens Bank &amp; ATM vs. Citizens Bank</td><td>Combined name matches branch (vs. ATM only &rarr; No match)</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>The Neptune vs. Harvester (same website)</td><td>Local pub name vs. chain name</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Vernon Hills (Potbelly) vs. Potbelly Sandwich Shop</td><td>Town as name, same brand &amp; address</td><td><span class="sp-label-tag match">Match</span></td></tr>
+                  <tr><td>Cafe Milano (Hotel Central phone) vs. Hotel Central</td><td>Corrupted record mixing two places</td><td><span class="sp-label-tag no_match">No match</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p class="sp-guide-ref">
+      Full guide: <code>&lt;placeholder for public labeling guide url&gt;</code>
+    </p>
+  </div>
+</dialog>
+
+<dialog id="places-shortcuts-dialog" class="sp-dialog sp-modal" closedby="any" aria-labelledby="shortcuts-dialog-title">
+  <div class="sp-dialog-head">
+    <h1 id="shortcuts-dialog-title" class="sp-dialog-title">Keyboard Shortcuts</h1>
+    <button type="button" class="sp-dialog-close" data-close-dialog aria-label="Close shortcuts" autofocus>&times;</button>
+  </div>
+
+  <div class="sp-dialog-body">
+    {% set on_review_page = request.endpoint and request.endpoint.endswith('review_pair') %}
+    {% if on_review_page %}
+    <div class="sp-shortcut-group">
+      <h2 class="sp-guide-section-title">Review Navigation</h2>
+      <ul class="sp-shortcut-list">
+        <li class="sp-shortcut-item"><span>Previous pair</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">&larr;</kbd><kbd class="sp-kbd">&uarr;</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Next pair</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">&rarr;</kbd><kbd class="sp-kbd">&darr;</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Relabel current pair</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">R</kbd></span></li>
+      </ul>
+    </div>
+    {% else %}
+    <div class="sp-shortcut-group">
+      <h2 class="sp-guide-section-title">Labeling</h2>
+      <ul class="sp-shortcut-list">
+        <li class="sp-shortcut-item"><span>Match</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">&rarr;</kbd></span></li>
+        <li class="sp-shortcut-item"><span>No match</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">&larr;</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Select Renamed / Moved / Unsure</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">&darr;</kbd><kbd class="sp-kbd">&uarr;</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Submit selected option</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">Enter</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Clear selection</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">Esc</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Go back to previous pair</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">&#9003;</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Focus note field</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">N</kbd></span></li>
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="sp-shortcut-group">
+      <h2 class="sp-guide-section-title">Lookup &amp; Map</h2>
+      <ul class="sp-shortcut-list">
+        <li class="sp-shortcut-item"><span>Open Record A / B in Google Maps</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">1</kbd><kbd class="sp-kbd">2</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Toggle Map / Satellite</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">S</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Recenter map on pair</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">C</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Toggle Labeling Guide</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">G</kbd></span></li>
+        <li class="sp-shortcut-item"><span>Toggle shortcuts</span><span class="sp-shortcut-keys"><kbd class="sp-kbd">?</kbd></span></li>
+      </ul>
+    </div>
+  </div>
+</dialog>

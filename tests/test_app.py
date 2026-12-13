@@ -165,3 +165,132 @@ def test_buildings_pair_url_unchanged(tmp_path):
 
     assert url == f"/buildings/label/{id_existing}/{id_new}"
     assert client.get(url).status_code == 200
+
+
+def test_haversine_distance_and_formatting():
+    from shapely.geometry import Point
+    from sameplace.spatial import format_distance, haversine_distance_m
+
+    same = haversine_distance_m(Point(13.40, 52.52), Point(13.40, 52.52))
+    assert same == 0.0
+    assert format_distance(same) == "Same spot"
+
+    short = haversine_distance_m(Point(-82.09011, 35.04255), Point(-82.09005, 35.04243))
+    assert 10 < short < 20
+    assert format_distance(short).endswith(" m")
+
+    far = haversine_distance_m(Point(13.40, 52.52), Point(13.42, 52.52))
+    assert 1300 < far < 1400
+    assert format_distance(far) == "1.4 km"
+
+
+def test_compare_place_attrs_normalizes_phones_and_urls():
+    from sameplace.app import _compare_place_attrs, _parse_urls
+
+    a = {
+        "name": "Kangaroo Express",
+        "address": "12020 Asheville Hwy, Inman",
+        "taxonomy": "convenience_store",
+        "phone": "8644723777",
+        "website": "https://www.circlek.com/",
+        "socials": "—",
+        "brand": "—",
+        "operating_status": "open",
+        "provider": "microsoft",
+    }
+    b = {
+        "name": "Circle K",
+        "address": "12020 Asheville Hwy, Inman",
+        "taxonomy": "convenience_store",
+        "phone": "+1 864-472-3777",
+        "website": "http://circlek.com, https://www.circlek.com/store-locator/1502",
+        "socials": "—",
+        "brand": "—",
+        "operating_status": "open",
+        "provider": "DAC",
+    }
+    status = _compare_place_attrs(a, b)
+    assert status["name"] == "diff"
+    assert status["address"] == "same"
+    assert status["phone"] == "same"
+    assert status["website"] == "same"
+    assert status["socials"] == "both_missing"
+
+    # Non-http(s) URLs are rejected
+    assert _parse_urls("javascript:alert(1), https://example.com/a") == [
+        {"href": "https://example.com/a", "label": "example.com/a", "raw": "https://example.com/a"}
+    ]
+
+
+def test_places_ui_renders_pr143_labels_guide_and_prior_vote(app, client):
+    key = DEFAULT_KEYS[0]
+    page = client.get(pair_url(app, key)).get_data(as_text=True)
+
+    for expected in (
+        "No match",
+        "Match",
+        "Renamed / Rebranded",
+        "Moved",
+        "Unsure",
+        'id="places-guide-dialog"',
+        'closedby="any"',
+        'id="places-map"',
+        'data-layout-mode="horizontal"',
+        'data-layout-mode="vertical"',
+        "&lt;placeholder for public labeling guide url&gt;",
+        'aria-label="Open Record A in Google Maps"',
+        'aria-label="Open Street View at Record B"',
+    ):
+        assert expected in page
+
+    assert "tf-places-labels/pull/143" not in page
+    assert "Search pair" not in page
+    assert "<th>Lookup</th>" not in page
+    assert "·" not in page and "&middot;" not in page
+
+    # Revisiting a pair after labeling shows the previous decision for easy override
+    client.post("/places/store-label", data={**key_form(key), "label": "renamed", "notes": "rebranded"})
+    revisited = client.get(pair_url(app, key)).get_data(as_text=True)
+    assert "Previously labeled: Renamed / Rebranded" in revisited
+    assert "rebranded" in revisited
+
+
+def test_places_ui_state_url_params_preserved_across_redirects(app, client):
+    resp = client.get("/places/label?view=vertical&style=openfreemap-liberty&split=60")
+    assert resp.status_code == 302
+    assert "view=vertical" in resp.headers["Location"]
+    assert "style=openfreemap-liberty" in resp.headers["Location"]
+    assert "split=60" in resp.headers["Location"]
+
+    key = DEFAULT_KEYS[0]
+    post = client.post(
+        "/places/store-label?view=vertical&style=esri-hybrid&split=55",
+        data={**key_form(key), "label": MATCH},
+    )
+    assert post.status_code == 303
+    assert "view=vertical" in post.headers["Location"]
+    assert "style=esri-hybrid" in post.headers["Location"]
+    assert "split=55" in post.headers["Location"]
+
+
+def test_places_review_and_tutorial_render_cleanly(app, client):
+    import json
+    import re
+
+    tutorial = client.get("/places/").get_data(as_text=True)
+    assert "Common Tricky Cases" in tutorial
+    assert "&lt;placeholder for public labeling guide url&gt;" in tutorial
+    assert "tf-places-labels/pull/143" not in tutorial
+    assert "/places/batch" not in tutorial
+
+    key = DEFAULT_KEYS[0]
+    client.post("/places/store-label", data={**key_form(key), "label": "moved", "notes": "confirmed relocation"})
+    review = client.get(pair_url(app, key, "labeling.review_pair")).get_data(as_text=True)
+    assert "Moved" in review
+    assert "confirmed relocation" in review
+    assert 'data-layout-mode="horizontal"' in review
+    assert 'data-layout-mode="vertical"' in review
+    match = re.search(r"function relabel\(\)\s*\{\s*window\.location\.href\s*=\s*withUiState\((\"[^\"]+\")\)", review)
+    assert match is not None
+    assert json.loads(match.group(1)) == pair_url(app, key)
+

@@ -1,17 +1,22 @@
 {% extends "base.html" %}
 
 {% block title %}Info{% endblock %}
-{% block body_class %}page-centered{% endblock %}
+{% block body_class %}{{ 'page-centered' if g.ft == 'buildings' else 'sp-body sp-centered-body' }}{% endblock %}
 
 {% block body %}
+  {% if g.ft == 'buildings' %}
   <div class="info-box">
     <h2> {{ message }} </h2>
-
     <div class="info-button-group">
-      <a href="{{ feature_url('labeling.home_pair') }}"
-         class="info-button">
-        Back to Start
-      </a>
+      <a href="{{ feature_url('labeling.home_pair') }}" class="info-button">Back to Start</a>
     </div>
   </div>
+  {% else %}
+  <div class="sp-status-card">
+    <h1>{{ message }}</h1>
+    <div class="sp-status-actions">
+      <a href="{{ feature_url('labeling.home_pair') }}" class="sp-status-btn">Back to Start</a>
+    </div>
+  </div>
+  {% endif %}
 {% endblock %}
