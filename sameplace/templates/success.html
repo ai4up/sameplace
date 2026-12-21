@@ -1,26 +1,30 @@
 {% extends "base.html" %}
 
 {% block title %}Labeling Complete{% endblock %}
-{% block body_class %}page-centered{% endblock %}
+{% block body_class %}{{ 'page-centered' if g.ft == 'buildings' else 'sp-body sp-centered-body' }}{% endblock %}
 
 {% block body %}
+  {% set on_review = request.endpoint.endswith('review_pair') %}
+  {% if g.ft == 'buildings' %}
   <div class="info-box success">
-    {% set on_review = request.endpoint.endswith('review_pair') %}
-    <h1>🎉 All {{ 'Buildings' if g.ft == 'buildings' else 'Places' }} {{ 'Reviewed' if on_review else 'Labeled' }}!</h1>
+    <h1>🎉 All Buildings {{ 'Reviewed' if on_review else 'Labeled' }}!</h1>
     <p>
       Thank you for labeling all currently pending feature pairs.<br />
       Your annotations have been stored successfully.
     </p>
-
     <div class="info-button-group">
-      <a href="{{ feature_url('labeling.home_pair') }}"
-         class="info-button">
-        Back to Start
-      </a>
-      <a href="{{ url_for('labeling.download_results') }}"
-         class="info-button success">
-        Download Results
-      </a>
+      <a href="{{ feature_url('labeling.home_pair') }}" class="info-button">Back to Start</a>
+      <a href="{{ url_for('labeling.download_results') }}" class="info-button success">Download Results</a>
     </div>
   </div>
+  {% else %}
+  <div class="sp-status-card">
+    <h1>All Places {{ 'Reviewed' if on_review else 'Labeled' }}</h1>
+    <p>All pending pairs in this queue are complete and saved.</p>
+    <div class="sp-status-actions">
+      <a href="{{ feature_url('labeling.home_pair') }}" class="sp-status-btn">Back to Start</a>
+      <a href="{{ url_for('labeling.download_results') }}" class="sp-status-btn sp-status-btn-primary">Export CSV</a>
+    </div>
+  </div>
+  {% endif %}
 {% endblock %}

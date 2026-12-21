@@ -1,66 +1,267 @@
-{% extends "tutorial_base.html" %}
+{% extends "base.html" %}
 
-{% block title %}Place Matching Tutorial{% endblock %}
+{% block title %}Places Labeling — sameplace{% endblock %}
+{% block body_class %}sp-body sp-onboarding-body{% endblock %}
+{% block map %}{% endblock %}
 
-{% block tutorial_content %}
-    {% macro marker(color="#6cb6f7ff", size=30) %}
-    <svg width="{{ size }}" viewBox="0 0 24 24" aria-hidden="true"
-        style="display:inline-block; vertical-align:middle">
-    <path fill="{{ color }}"
-            d="M12 2c-4.1 0-7.5 3.4-7.5 7.5 0 5.4 7.5 13 7.5 13s7.5-7.6 7.5-13C19.5 5.4 16.1 2 12 2z"/>
-    <circle cx="12" cy="9.5" r="3.5" fill="#fff" opacity=".9"/>
-    </svg>
-    {% endmacro %}
-    <h2 style="text-align: center;">Welcome to the Place Matching Labeling Tool!</h2>
-    <p>The tool iterates through pairs of places and asks you whether they describe the same actual place.</p>
+{% block body %}
+<header class="sp-onboarding-header">
+  <a href="{{ url_for('labeling.root') }}" class="sp-brand">
+    <span>sameplace</span>
+    <span class="sp-brand-sub">/ Places</span>
+  </a>
 
-    <div style="padding-left: 20px;">
-        <div style="margin-bottom: 6px;">
-            {{ marker("#539edfff") }} {{ marker("#d24adbff") }}
-            The places are highlighted with two point markers of different color.<br>
+  <div class="sp-topbar-actions">
+    <a href="https://docs.overturemaps.org/guides/places/labeling-guide/"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="sp-tool-btn sp-tool-btn-accent"
+       data-guide-link>
+      <span>Full Guide &amp; Examples</span>
+      <svg class="sp-ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <line x1="10" y1="14" x2="21" y2="3"></line>
+      </svg>
+    </a>
+  </div>
+</header>
+
+<main class="sp-onboarding-main">
+  <div class="sp-guide-col">
+    <section class="sp-hero-intro">
+      <h1>Places Labeling</h1>
+      <p>
+        Decide whether <strong style="color: var(--sp-rec-a);">Record A</strong> and
+        <strong style="color: var(--sp-rec-b);">Record B</strong> refer to the same real-world place
+        for the Overture Maps Foundation. Put reality first and trust your judgement.
+      </p>
+    </section>
+
+    <div class="sp-key-rule">
+      <strong>Key rule:</strong> whenever something looks off, vague, or outdated, look it up (Maps, Web search, Street View, Translate) and label based on what exists in reality.
+    </div>
+
+    <section class="sp-guide-section" aria-label="The five pair labels">
+      <h2 class="sp-guide-section-title">The 5 Pair Labels</h2>
+      <table class="sp-guide-table">
+        <thead>
+          <tr>
+            <th>Label</th>
+            <th>When to pick it</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="sp-label-tag match">Match</span></td>
+            <td>Both records refer to the same place (open, temporarily closed, or permanently closed).</td>
+          </tr>
+          <tr>
+            <td><span class="sp-label-tag no_match">No match</span></td>
+            <td>Two different places, a closed place replaced by another place, a place inside a place, or only one exists.</td>
+          </tr>
+          <tr>
+            <td><span class="sp-label-tag renamed">Renamed / Rebranded</span></td>
+            <td>Confirmed same place at the same address under a new name or brand. Pick directly.</td>
+          </tr>
+          <tr>
+            <td><span class="sp-label-tag moved">Moved</span></td>
+            <td>Confirmed same place before and after relocating to a new address. Pick directly.</td>
+          </tr>
+          <tr>
+            <td><span class="sp-label-tag uncertain">Unsure</span></td>
+            <td>Missing detail or still not enough evidence after lookup (e.g. vague record or unconfirmed change).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="sp-guide-section" aria-label="Six tricky cases">
+      <h2 class="sp-guide-section-title">Common Tricky Cases</h2>
+      <table class="sp-guide-table">
+        <thead>
+          <tr>
+            <th>Case</th>
+            <th>Example (A vs. B)</th>
+            <th>Label</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Wrong detail, same place</strong></td>
+            <td>Warung Sari, Jl. Melati 12 vs. Sari Kitchen, Jl. Melati 21 (house-number typo)</td>
+            <td><span class="sp-label-tag match">Match</span></td>
+          </tr>
+          <tr>
+            <td><strong>Renamed / rebranded</strong></td>
+            <td>Lisa's Cafe vs. Anna's Cafe, Hauptstr. 10a (confirmed online; unconfirmed &rarr; Unsure)</td>
+            <td><span class="sp-label-tag renamed">Renamed / Rebranded</span></td>
+          </tr>
+          <tr>
+            <td><strong>Relocated</strong></td>
+            <td>Anna's Cafe, Lindenstr. 99 vs. Hauptstr. 10a (confirmed online; unconfirmed &rarr; Unsure)</td>
+            <td><span class="sp-label-tag moved">Moved</span></td>
+          </tr>
+          <tr>
+            <td><strong>Place inside a place</strong></td>
+            <td>Citizens Bank vs. Citizens Bank ATM, King Rd 1625</td>
+            <td><span class="sp-label-tag no_match">No match</span></td>
+          </tr>
+          <tr>
+            <td><strong>Vague record</strong></td>
+            <td>Zapatería vs. Zapatería Marmar, Av. Españita 601 (when two shoe shops exist there)</td>
+            <td><span class="sp-label-tag uncertain">Unsure</span></td>
+          </tr>
+          <tr>
+            <td><strong>Non-existent (&ldquo;junk&rdquo;)</strong></td>
+            <td>Corner Bakery vs. Sunny Side Bistro (never existed; both junk &amp; equal &rarr; Match)</td>
+            <td><span class="sp-label-tag no_match">No match</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p class="sp-guide-ref">
+      Full guide:
+      <a class="sp-ext-link" href="https://docs.overturemaps.org/guides/places/labeling-guide/" target="_blank" rel="noopener noreferrer">
+        docs.overturemaps.org/guides/places/labeling-guide
+      </a>
+    </p>
+  </div>
+
+  <aside class="sp-start-panel" aria-label="Start labeling session">
+    {% if tutorial_map %}
+    <div class="sp-mini-map">
+      <div id="places-map" class="sp-places-map" data-map-config='{{ tutorial_map | tojson }}'></div>
+    </div>
+    {% endif %}
+
+    <form id="username-form" class="sp-start-body" onsubmit="return handleFormSubmit(event)" novalidate>
+      <div class="sp-field">
+        <label for="username">Username</label>
+        <input type="text"
+               id="username"
+               name="username"
+               class="sp-input"
+               placeholder="e.g. alice"
+               autocomplete="username"
+               pattern="[a-zA-Z0-9_-]+"
+               required>
+      </div>
+
+      {% if datasets|length == 1 %}
+        <input type="hidden" id="dataset" name="dataset" value="{{ datasets[0] }}">
+        <div class="sp-field">
+          <label>Dataset</label>
+          <div class="sp-input" style="background: var(--sp-subtle); color: var(--sp-ink-secondary); display: flex; align-items: center;">
+            {{ datasets[0] }}
+          </div>
         </div>
+      {% else %}
+        <div class="sp-field">
+          <label for="dataset">Dataset</label>
+          <select id="dataset" name="dataset" class="sp-select" required>
+            <option value="" disabled selected>Select a dataset…</option>
+            {% for ds in datasets %}
+              <option value="{{ ds }}">{{ ds }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
 
-    </div>
+      <fieldset class="sp-mode-options">
+        <legend>Labeling queue</legend>
+        <label class="sp-mode-option">
+          <input type="radio" name="label_mode" value="remaining" checked>
+          <div>
+            <strong>Label remaining</strong>
+            <span>Pairs that still need annotations</span>
+          </div>
+        </label>
+        <label class="sp-mode-option">
+          <input type="radio" name="label_mode" value="all">
+          <div>
+            <strong>Label everything</strong>
+            <span>All pairs you haven&rsquo;t labeled yet</span>
+          </div>
+        </label>
+        <label class="sp-mode-option">
+          <input type="radio" name="label_mode" value="cross-validate">
+          <div>
+            <strong>Cross-validate</strong>
+            <span>Check pairs already labeled by others</span>
+          </div>
+        </label>
+        <label class="sp-mode-option">
+          <input type="radio" name="label_mode" value="resolve-inconsistencies">
+          <div>
+            <strong>Resolve inconsistencies</strong>
+            <span>Focus on pairs with conflicting votes</span>
+          </div>
+        </label>
+      </fieldset>
 
-    <p>Use the buttons below to label the <strong>places pair</strong>:</p>
-    <ul>
-        <li><strong>Match</strong>: both describe the same real place (also if it is temporarily or permanently closed).</li>
-        <li><strong>No Match</strong>: different places, including a closed place replaced by a different one, or junk.</li>
-    </ul>
-    <p>Only if neither is clear, pick one of the alternatives:</p>
-    <ul>
-        <li><strong>Moved</strong>: confirmed to be the same place before and after relocating to a new address.</li>
-        <li><strong>Renamed</strong>: confirmed to be the same place at the same address under a new name or brand.</li>
-        <li><strong>Uncertain</strong>: not enough evidence to tell after looking it up (including an unconfirmed move or rename).</li>
-    </ul>
-    <p>See the <a href="https://github.com/OvertureMaps/tf-places-labels/pull/143" target="_blank" rel="noopener">places labeling guide</a> for details and examples.</p>
+      <div id="sp-form-error" class="sp-form-error" role="alert" hidden></div>
+
+      <button type="submit" class="sp-cta-btn">Start labeling</button>
+    </form>
+  </aside>
+</main>
 {% endblock %}
 
-{% block demo_buttons %}
-<div id="buttons">
-    <button class="btn btn-match" onclick="alert('Demo only. No data will be saved.');">Match</button>
-    <button class="btn btn-no-match" onclick="alert('Demo only. No data will be saved.');">No Match</button>
-    <span class="btn-divider"></span>
-    <div class="secondary-labels">
-        <button class="btn btn-secondary" onclick="alert('Demo only. No data will be saved.');">Uncertain</button>
-        <button class="btn btn-secondary" onclick="alert('Demo only. No data will be saved.');">Moved</button>
-        <button class="btn btn-secondary" onclick="alert('Demo only. No data will be saved.');">Renamed</button>
-    </div>
-</div>
-{% endblock %}
+{% block scripts %}
+<script>
+  function showFormError(message) {
+    const el = document.getElementById('sp-form-error');
+    if (!el) return;
+    if (message) {
+      el.textContent = message;
+      el.hidden = false;
+    } else {
+      el.textContent = '';
+      el.hidden = true;
+    }
+  }
 
-{% block keyboard_shortcuts %}
-<div id="legend" class="tutorial">
-    <h4>Keyboard Shortcuts</h4>
-    <ul>
-        <li><kbd>&rarr;</kbd> Match</li>
-        <li><kbd>&larr;</kbd> No Match</li>
-        <li><kbd>&darr;</kbd><kbd>&uarr;</kbd> Select Uncertain / Moved / Renamed</li>
-        <li><kbd>Enter</kbd> Submit selected</li>
-        <li><kbd>Esc</kbd> Clear selection</li>
-        <li><kbd>&#9003;</kbd> Back</li>
-        <li><kbd>1,2</kbd> Search Google Maps</li>
-        <li><kbd>?</kbd> Toggle Legend</li>
-    </ul>
-</div>
+  async function handleFormSubmit(event) {
+    event.preventDefault();
+    showFormError('');
+
+    const usernameEl = document.getElementById('username');
+    const username = usernameEl.value.trim();
+    const labelMode = document.querySelector('input[name="label_mode"]:checked')?.value || 'remaining';
+    const dataset = document.getElementById('dataset')?.value;
+
+    if (!username || !/^[a-zA-Z0-9_-]+$/.test(username)) {
+      showFormError('Enter a username using letters, numbers, hyphens, or underscores.');
+      usernameEl.focus();
+      return false;
+    }
+    if (!dataset) {
+      showFormError('Please select a dataset.');
+      return false;
+    }
+
+    const formData = new URLSearchParams({
+      username: username,
+      labelmode: labelMode,
+      dataset: dataset,
+    });
+
+    const START_SESSION_URL = {{ url_for('labeling.start_session') | tojson }};
+    const response = await fetch(START_SESSION_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formData,
+    });
+
+    if (response.ok) {
+      window.location.href = {{ feature_url('labeling.label_pair') | tojson }};
+    } else {
+      const text = await response.text();
+      showFormError(text || 'Could not start session. Please check your inputs.');
+      return false;
+    }
+  }
+</script>
 {% endblock %}

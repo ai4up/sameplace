@@ -1,11 +1,127 @@
 {% extends "base.html" %}
 
-{% block body %}
-<div id="nav-bar">
-    {% set on_pair = request.endpoint.endswith('label_pair') %}
-    {% set on_neighborhood = request.endpoint.endswith('label_neighborhood') %}
-    {% set on_review = request.endpoint.endswith('review_pair') %}
+{% block body_class %}{{ 'sp-body sp-workspace-body' if g.ft == 'places' else '' }}{% endblock %}
 
+{% block map %}
+{% if g.ft != 'places' %}
+    {{ super() }}
+{% endif %}
+{% endblock %}
+
+{% block body %}
+{% set on_pair = request.endpoint.endswith('label_pair') %}
+{% set on_neighborhood = request.endpoint.endswith('label_neighborhood') %}
+{% set on_review = request.endpoint.endswith('review_pair') %}
+
+{% if g.ft == 'places' %}
+<div class="sp-shell">
+  <header class="sp-topbar">
+    <a href="{{ feature_url('labeling.home_pair') }}" class="sp-brand" title="Back to Places setup">
+      <span>sameplace</span>
+      <span class="sp-brand-sub">/ Places</span>
+    </a>
+
+    <nav class="sp-mode-switch" aria-label="Workspace mode">
+      <a href="{{ feature_url('labeling.label_pair') }}" data-preserve-state class="sp-mode-link {{ 'is-active' if on_pair else '' }}" {% if on_pair %}aria-current="page"{% endif %}>Label</a>
+      <a href="{{ feature_url('labeling.review_pair') }}" data-preserve-state class="sp-mode-link {{ 'is-active' if on_review else '' }}" {% if on_review %}aria-current="page"{% endif %}>Review</a>
+    </nav>
+
+    {% if pair_context %}
+    <div class="sp-progress-wrap" aria-label="Session progress">
+      {% if pair_context.current_dataset %}
+      <span class="sp-dataset-name" title="{{ pair_context.current_dataset }}">{{ pair_context.current_dataset }}</span>
+      {% endif %}
+      {% if not on_review %}
+      <div class="sp-progress-bar" aria-hidden="true">
+        <span class="sp-progress-fill" style="inline-size: {{ pair_context.progress_pct }}%;"></span>
+      </div>
+      <span class="sp-progress-count"><span class="sp-progress-ratio">{{ pair_context.done_pairs }}/{{ pair_context.total_pairs }} </span>({{ n_left }} left)</span>
+      {% else %}
+      <span class="sp-progress-count">{{ idx + 1 }} / {{ n_left }}<span class="sp-progress-ratio"> reviewed</span></span>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="sp-topbar-actions">
+      <a href="https://docs.overturemaps.org/guides/places/labeling-guide/"
+         target="_blank"
+         rel="noopener noreferrer"
+         class="sp-tool-btn sp-tool-btn-accent"
+         data-guide-link
+         title="Open Places Labeling Guide in a new tab (G)">
+        <span>Guide</span>
+        <svg class="sp-ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <line x1="10" y1="14" x2="21" y2="3"></line>
+        </svg>
+        <kbd class="sp-kbd sp-hide-compact">G</kbd>
+      </a>
+
+      <button type="button" class="sp-tool-btn sp-stats-trigger" popovertarget="places-stats-popover" title="Annotator progress &amp; Cohen's Kappa">
+        Stats{% if pair_context and pair_context.current_user %}<span class="sp-hide-compact"> ({{ pair_context.current_user }})</span>{% endif %}
+      </button>
+
+      <a href="{{ url_for('labeling.download_results') }}" class="sp-tool-btn" title="Download labeled-pairs.csv">
+        Export<span class="sp-hide-compact"> CSV</span>
+      </a>
+    </div>
+  </header>
+
+  <div id="sp-workspace" class="sp-workspace" data-layout="horizontal">
+    <section class="sp-map-pane" aria-label="Pair location map">
+      {% if pair_context and pair_context.map_config %}
+      <div id="places-map" class="sp-places-map" data-map-config='{{ pair_context.map_config | tojson }}'></div>
+      {% endif %}
+    </section>
+
+    <div id="sp-splitter" class="sp-splitter" role="separator" aria-label="Drag to resize map and comparison table" title="Drag to resize (double-click to reset)"></div>
+
+    <main class="sp-panel">
+      {% block places_panel %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<div id="places-stats-popover" class="sp-popover sp-stats-popover" popover>
+  <div class="sp-stats-inner">
+    <div class="sp-stats-head">
+      <h2>Leaderboard</h2>
+      <span class="sp-stats-sub">{{ n_left }} {{ 'labeled' if on_review else 'left' }}</span>
+    </div>
+    {% if user_stats %}
+    <table class="sp-stats-table">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Labeled</th>
+          <th title="Inter-Annotator Agreement (Cohen's Kappa)">&kappa;</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in user_stats %}
+        <tr>
+          <td>{{ entry.username }}</td>
+          <td>{{ entry.count }}</td>
+          <td>
+            {% if entry.kappa == entry.kappa %}
+              <span class="sp-kappa" data-kappa="{{ entry.kappa }}">{{ '%.2f'|format(entry.kappa) }}</span>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="sp-stats-sub">No labels recorded yet in this dataset.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+<div id="nav-bar">
     <a href="{{ feature_url('labeling.home_batch' if on_neighborhood else 'labeling.home_pair') }}" class="nav-link">Home</a>
     <a href="{{ url_for('labeling.download_results') }}" class="nav-link">Download Results</a>
 
@@ -56,10 +172,12 @@
         {{ n_left }} left to label
     </div>
 </div>
+{% endif %}
 {% endblock %}
 
 
 {% block scripts %}
+{% if g.ft != 'places' %}
 <script type="text/javascript">
     document.addEventListener("DOMContentLoaded", function() {
         document.querySelectorAll('.kappa-value').forEach(el => {
@@ -87,4 +205,5 @@
         }
     }
 </script>
+{% endif %}
 {% endblock %}
