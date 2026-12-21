@@ -615,22 +615,21 @@ body.sp-workspace-body {
 }
 
 .sp-view-horizontal .sp-cell-name {
-  min-inline-size: 10.5rem;
-  max-inline-size: 20rem;
+  max-inline-size: 22rem;
 }
 
 .sp-cell-name-inner {
   display: flex;
-  flex-wrap: wrap;
-  align-items: safe center;
-  justify-content: space-between;
-  column-gap: 0.45rem;
-  row-gap: 0.35rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  /* Reserve the icon-group width so toggling inline mode never alters column widths */
+  min-inline-size: 8.5rem;
 }
 
 .sp-name-text {
-  flex: 0 1 auto;
   min-inline-size: 0;
+  max-inline-size: 100%;
   overflow-wrap: anywhere;
 }
 
@@ -640,8 +639,22 @@ body.sp-workspace-body {
   flex-wrap: nowrap;
   flex: 0 0 auto;
   gap: 0.1rem;
-  margin-block: -3px;
+  margin-inline-start: -4px;
   font-weight: 400;
+}
+
+/* Switch both A & B to inline icons only when both cells have plenty of spare width */
+.sp-comp-table[data-name-actions="inline"] .sp-cell-name-inner {
+  position: relative;
+  justify-content: center;
+}
+
+.sp-comp-table[data-name-actions="inline"] .sp-name-actions {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  margin-inline-start: 0;
 }
 
 .sp-cell-address {
@@ -749,8 +762,12 @@ body.sp-workspace-body {
 }
 
 @media (pointer: coarse) {
-  .sp-name-actions {
-    margin-block: 0;
+  .sp-cell-name-inner {
+    min-inline-size: 10.75rem;
+  }
+
+  .sp-comp-table[data-name-actions="inline"] .sp-cell-name-inner {
+    min-block-size: 32px;
   }
 
   .sp-icon-link,

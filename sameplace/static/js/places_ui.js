@@ -217,7 +217,11 @@
       }
       const isDefaultSplit = Math.abs(splitVal - defaultSplit(clean)) < 0.5;
       SameplaceState.setParams({ view: clean, split: isDefaultSplit ? null : Math.round(splitVal) });
-      requestAnimationFrame(() => window.SameplaceMap?.resize());
+      window.SameplaceUI?.syncNameActions?.();
+      requestAnimationFrame(() => {
+        window.SameplaceMap?.resize();
+        window.SameplaceUI?.syncNameActions?.();
+      });
     }
 
     const urlView = SameplaceState.getParam('view');
@@ -258,6 +262,7 @@
         const clamped = Math.max(20, Math.min(82, ratio));
         workspace.style.setProperty('--sp-split-size', `${clamped.toFixed(1)}%`);
         window.SameplaceMap?.resize();
+        window.SameplaceUI?.syncNameActions?.();
       });
 
       function stopDrag(e) {
@@ -294,8 +299,71 @@
         }
         SameplaceState.setParams({ split: null });
         window.SameplaceMap?.resize();
+        window.SameplaceUI?.syncNameActions?.();
       });
     }
+  }
+
+  /* ---------- Symmetrical Name-Cell Action Placement ---------- */
+  // Keep lookup icons below the name by default so the Name column never claims extra
+  // horizontal space; move them to the right only when BOTH A and B have plenty of spare width.
+  const MIN_INLINE_ACTION_GAP = 28;
+  let syncNameActionsImpl = () => {};
+
+  function measureSingleLineWidth(el) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+    if (!rects.length) return 0;
+    const firstTop = rects[0].top;
+    const lineThreshold = Math.max(4, rects[0].height * 0.5);
+    if (rects.some((r) => Math.abs(r.top - firstTop) > lineThreshold)) {
+      return Infinity;
+    }
+    const minLeft = Math.min(...rects.map((r) => r.left));
+    const maxRight = Math.max(...rects.map((r) => r.right));
+    return maxRight - minLeft;
+  }
+
+  function initNameCellActions() {
+    const tables = Array.from(document.querySelectorAll('.sp-comp-table'));
+    if (!tables.length) return;
+
+    function syncTable(table) {
+      if (!table.isConnected || table.getBoundingClientRect().width === 0) return;
+      const cells = Array.from(table.querySelectorAll('td.sp-cell-name'));
+      if (!cells.length) return;
+
+      const allFitInline = cells.every((td) => {
+        const nameEl = td.querySelector('.sp-name-text');
+        const actionsEl = td.querySelector('.sp-name-actions');
+        if (!nameEl || !actionsEl) return false;
+
+        const cs = getComputedStyle(td);
+        const availW = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const nameW = measureSingleLineWidth(nameEl);
+        const actionsW = actionsEl.getBoundingClientRect().width;
+        return Number.isFinite(nameW) && availW >= nameW + actionsW + MIN_INLINE_ACTION_GAP;
+      });
+
+      const isInline = table.dataset.nameActions === 'inline';
+      if (allFitInline && !isInline) {
+        table.dataset.nameActions = 'inline';
+      } else if (!allFitInline && isInline) {
+        delete table.dataset.nameActions;
+      }
+    }
+
+    syncNameActionsImpl = () => tables.forEach(syncTable);
+
+    if ('ResizeObserver' in window) {
+      const ro = new ResizeObserver(syncNameActionsImpl);
+      document.querySelectorAll('.sp-table-scroll').forEach((wrap) => ro.observe(wrap));
+      tables.forEach((table) => ro.observe(table));
+    }
+    window.addEventListener('resize', syncNameActionsImpl);
+    document.fonts?.ready?.then(syncNameActionsImpl);
+    syncNameActionsImpl();
   }
 
   function initPinHoverSync() {
@@ -325,12 +393,16 @@
       const notes = document.getElementById('label-notes');
       if (notes) notes.focus();
     },
+    syncNameActions() {
+      syncNameActionsImpl();
+    },
   };
 
   document.addEventListener('DOMContentLoaded', () => {
     initCopyButtons();
     initPopoverFallback();
     initKappaColors();
+    initNameCellActions();
     initWorkspaceLayout();
     initPinHoverSync();
 
