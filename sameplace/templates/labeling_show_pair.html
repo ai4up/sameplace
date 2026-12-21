@@ -191,16 +191,6 @@
     function handlePlacesKey(key) {
         if (inFlight) return;
 
-        // While a modal dialog is open, only allow its shortcut toggle; native Esc closes the dialog
-        if (window.SameplaceUI?.hasOpenModal()) {
-            if (key === 'g' || key === 'G') {
-                window.SameplaceUI.openDialog('places-guide-dialog');
-            } else if (key === '?' || key === '/') {
-                window.SameplaceUI.openDialog('places-shortcuts-dialog');
-            }
-            return;
-        }
-
         if (key === 'ArrowRight') {
             submitLabel('match');
         } else if (key === 'ArrowLeft') {
@@ -219,9 +209,7 @@
         } else if (key === '1' || key === '2') {
             window.SameplaceUI?.openMapsFor(key);
         } else if (key === 'g' || key === 'G') {
-            window.SameplaceUI?.openDialog('places-guide-dialog');
-        } else if (key === '?' || key === '/') {
-            window.SameplaceUI?.openDialog('places-shortcuts-dialog');
+            window.SameplaceUI?.openGuide();
         } else if (key === 'n' || key === 'N') {
             window.SameplaceUI?.focusNotes();
         } else if (key === 's' || key === 'S') {
@@ -248,17 +236,9 @@
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae?.isContentEditable) return;
 
         {% if places %}
-        if (window.SameplaceUI?.hasOpenModal()) {
-            if (['g', 'G', '?', '/'].includes(event.key)) {
-                event.preventDefault();
-                if (!event.repeat) handlePlacesKey(event.key);
-            }
-            return;
-        }
-
         const handled = [
             'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-            'Enter', 'Escape', 'Backspace', '?', '/', '1', '2',
+            'Enter', 'Escape', 'Backspace', '1', '2',
             'g', 'G', 'n', 'N', 's', 'S', 'c', 'C',
         ];
         if (!handled.includes(event.key)) return;

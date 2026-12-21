@@ -12,9 +12,18 @@
   </a>
 
   <div class="sp-topbar-actions">
-    <button type="button" class="sp-tool-btn sp-tool-btn-accent" data-open-dialog="places-guide-dialog">
-      Full Guide &amp; Examples
-    </button>
+    <a href="https://docs.overturemaps.org/guides/places/labeling-guide/"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="sp-tool-btn sp-tool-btn-accent"
+       data-guide-link>
+      <span>Full Guide &amp; Examples</span>
+      <svg class="sp-ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <line x1="10" y1="14" x2="21" y2="3"></line>
+      </svg>
+    </a>
   </div>
 </header>
 
@@ -113,7 +122,10 @@
     </section>
 
     <p class="sp-guide-ref">
-      Full guide: <code>&lt;placeholder for public labeling guide url&gt;</code>
+      Full guide:
+      <a class="sp-ext-link" href="https://docs.overturemaps.org/guides/places/labeling-guide/" target="_blank" rel="noopener noreferrer">
+        docs.overturemaps.org/guides/places/labeling-guide
+      </a>
     </p>
   </div>
 
@@ -195,8 +207,6 @@
     </form>
   </aside>
 </main>
-
-{% include "places_guide_drawer.html" %}
 {% endblock %}
 
 {% block scripts %}

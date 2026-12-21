@@ -7,12 +7,12 @@
 
 {% macro copy_btn(target_id, label) %}
 <span class="copy-wrap">
-  <button type="button" class="copy-button" command="--copy" commandfor="{{ target_id }}" aria-label="{{ label }}">
-    <svg class="icon-copy" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <button type="button" class="copy-button" command="--copy" commandfor="{{ target_id }}" title="{{ label }}" aria-label="{{ label }}">
+    <svg class="icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="9" y="9" width="13" height="13" rx="2"></rect>
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
     </svg>
-    <svg class="icon-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg class="icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <polyline points="20 6 9 17 4 12"></polyline>
     </svg>
   </button>
@@ -20,63 +20,67 @@
 </span>
 {% endmacro %}
 
-{% macro lookup_icons(letter, record_num, rec, maps_q, web_q, coords) %}
-<div class="sp-rec-tools" data-pin-hover="{{ letter }}" aria-label="Lookup tools for Record {{ letter }}">
-  <span class="sp-rec-tag sp-rec-tag-{{ letter|lower }}" aria-hidden="true">{{ letter }}</span>
-  <a class="sp-icon-link"
-     data-gmaps-record="{{ record_num }}"
-     href="https://www.google.com/maps/search/?api=1&amp;query={{ maps_q | urlencode }}"
-     target="_blank"
-     rel="noopener noreferrer"
-     title="Open Record {{ letter }} in Google Maps"
-     aria-label="Open Record {{ letter }} in Google Maps">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-      <circle cx="12" cy="10" r="3"></circle>
-    </svg>
-  </a>
-  {% if web_q %}
-  <a class="sp-icon-link"
-     href="https://www.google.com/search?q={{ web_q | urlencode }}"
-     target="_blank"
-     rel="noopener noreferrer"
-     title="Web search Record {{ letter }}"
-     aria-label="Web search Record {{ letter }}">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="7"></circle>
-      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-    </svg>
-  </a>
-  {% endif %}
-  <a class="sp-icon-link"
-     href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint={{ coords.lat }},{{ coords.lon }}"
-     target="_blank"
-     rel="noopener noreferrer"
-     title="Open Street View at Record {{ letter }}"
-     aria-label="Open Street View at Record {{ letter }}">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="5" r="2.5"></circle>
-      <path d="M9 17v-5a3 3 0 0 1 6 0v5"></path>
-      <path d="M5 19.5c2 1.2 4.5 1.8 7 1.8s5-.6 7-1.8"></path>
-    </svg>
-  </a>
-  {% if rec.name != '—' %}
-  <a class="sp-icon-link"
-     href="https://translate.google.com/?sl=auto&amp;tl=en&amp;text={{ rec.name | urlencode }}"
-     target="_blank"
-     rel="noopener noreferrer"
-     title="Translate Record {{ letter }} name"
-     aria-label="Translate Record {{ letter }} name">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M5 8l6 6"></path>
-      <path d="M4 14l6-6 2-3"></path>
-      <path d="M2 5h12"></path>
-      <path d="M7 2h1"></path>
-      <path d="M22 22l-5-10-5 10"></path>
-      <path d="M14 18h6"></path>
-    </svg>
-  </a>
-  {% endif %}
+{% macro name_cell(letter, record_num, id_suffix, rec, maps_q, web_q, coords) %}
+{% set name_id = 'rec-' ~ letter|lower ~ '-name' ~ id_suffix %}
+<div class="sp-cell-name-inner">
+  <span class="sp-name-text" id="{{ name_id }}">{{ rec.name }}</span>
+  <div class="sp-name-actions" role="group" aria-label="Lookup tools for Record {{ letter }}">
+    <a class="sp-icon-link"
+       data-gmaps-record="{{ record_num }}"
+       href="https://www.google.com/maps/search/?api=1&amp;query={{ maps_q | urlencode }}"
+       target="_blank"
+       rel="noopener noreferrer"
+       title="Open Record {{ letter }} in Google Maps"
+       aria-label="Open Record {{ letter }} in Google Maps">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+        <circle cx="12" cy="10" r="3"></circle>
+      </svg>
+    </a>
+    {% if web_q %}
+    <a class="sp-icon-link"
+       href="https://www.google.com/search?q={{ web_q | urlencode }}"
+       target="_blank"
+       rel="noopener noreferrer"
+       title="Web search Record {{ letter }}"
+       aria-label="Web search Record {{ letter }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+    </a>
+    {% endif %}
+    <a class="sp-icon-link"
+       href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint={{ coords.lat }},{{ coords.lon }}"
+       target="_blank"
+       rel="noopener noreferrer"
+       title="Open Street View at Record {{ letter }}"
+       aria-label="Open Street View at Record {{ letter }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="5" r="2.5"></circle>
+        <path d="M9 17v-5a3 3 0 0 1 6 0v5"></path>
+        <path d="M5 19.5c2 1.2 4.5 1.8 7 1.8s5-.6 7-1.8"></path>
+      </svg>
+    </a>
+    {% if rec.name != '—' %}
+    <a class="sp-icon-link"
+       href="https://translate.google.com/?sl=auto&amp;tl=en&amp;text={{ rec.name | urlencode }}"
+       target="_blank"
+       rel="noopener noreferrer"
+       title="Translate Record {{ letter }} name"
+       aria-label="Translate Record {{ letter }} name">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 8l6 6"></path>
+        <path d="M4 14l6-6 2-3"></path>
+        <path d="M2 5h12"></path>
+        <path d="M7 2h1"></path>
+        <path d="M22 22l-5-10-5 10"></path>
+        <path d="M14 18h6"></path>
+      </svg>
+    </a>
+    {{ copy_btn(name_id, 'Copy Record ' ~ letter ~ ' name') }}
+    {% endif %}
+  </div>
 </div>
 {% endmacro %}
 
@@ -97,11 +101,6 @@
     <span class="sp-distance-tag {{ 'is-far' if ctx.distance_far else '' }}" title="Great-circle distance between Record A and Record B">
       {{ ctx.distance_label }}{% if ctx.distance_m >= 1 %} apart{% endif %}
     </span>
-
-    <div class="sp-rec-tools-group">
-      {{ lookup_icons('A', '1', rec_a, ctx.maps_query_a, ctx.web_query_a, ctx.coords_a) }}
-      {{ lookup_icons('B', '2', rec_b, ctx.maps_query_b, ctx.web_query_b, ctx.coords_b) }}
-    </div>
 
     {% if ctx.user_vote and not on_review_page %}
     <span class="sp-prior-tag">Previously labeled: {{ ctx.user_vote.label }}</span>
@@ -139,11 +138,8 @@
         <th scope="row" title="Record A (ID: {{ ctx.record_id_a }})">
           <span class="sp-rec-tag sp-rec-tag-a">A</span>
         </th>
-        <td class="sp-cell-name sp-copyable {{ 'is-same' if st.name == 'same' else ('is-missing' if rec_a.name == '—' else '') }}">
-          <div class="sp-cell-name-inner">
-            <span id="rec-a-name">{{ rec_a.name }}</span>
-            {% if rec_a.name != '—' %}{{ copy_btn('rec-a-name', 'Copy Record A name') }}{% endif %}
-          </div>
+        <td class="sp-cell-name {{ 'is-same' if st.name == 'same' else ('is-missing' if rec_a.name == '—' else '') }}">
+          {{ name_cell('A', '1', '', rec_a, ctx.maps_query_a, ctx.web_query_a, ctx.coords_a) }}
         </td>
         <td class="sp-cell-address {{ 'is-same' if st.address == 'same' else ('is-missing' if rec_a.address == '—' else '') }}">{{ rec_a.address }}</td>
         <td class="sp-cell-taxonomy {{ 'is-same' if st.taxonomy == 'same' else ('is-missing' if rec_a.taxonomy == '—' else '') }}">{{ rec_a.taxonomy|replace('_', ' ') }}</td>
@@ -159,11 +155,8 @@
         <th scope="row" title="Record B (ID: {{ ctx.record_id_b }})">
           <span class="sp-rec-tag sp-rec-tag-b">B</span>
         </th>
-        <td class="sp-cell-name sp-copyable {{ 'is-same' if st.name == 'same' else ('is-missing' if rec_b.name == '—' else '') }}">
-          <div class="sp-cell-name-inner">
-            <span id="rec-b-name">{{ rec_b.name }}</span>
-            {% if rec_b.name != '—' %}{{ copy_btn('rec-b-name', 'Copy Record B name') }}{% endif %}
-          </div>
+        <td class="sp-cell-name {{ 'is-same' if st.name == 'same' else ('is-missing' if rec_b.name == '—' else '') }}">
+          {{ name_cell('B', '2', '', rec_b, ctx.maps_query_b, ctx.web_query_b, ctx.coords_b) }}
         </td>
         <td class="sp-cell-address {{ 'is-same' if st.address == 'same' else ('is-missing' if rec_b.address == '—' else '') }}">{{ rec_b.address }}</td>
         <td class="sp-cell-taxonomy {{ 'is-same' if st.taxonomy == 'same' else ('is-missing' if rec_b.taxonomy == '—' else '') }}">{{ rec_b.taxonomy|replace('_', ' ') }}</td>
@@ -190,10 +183,14 @@
       </tr>
     </thead>
     <tbody>
-      <tr class="{{ 'is-both-missing' if st.name == 'both_missing' else '' }}">
+      <tr>
         <th scope="row" class="{{ 'col-same' if st.name == 'same' else '' }}">Name</th>
-        <td data-pin-hover="A" class="sp-cell-name {{ 'is-same' if st.name == 'same' else ('is-missing' if rec_a.name == '—' else '') }}">{{ rec_a.name }}</td>
-        <td data-pin-hover="B" class="sp-cell-name {{ 'is-same' if st.name == 'same' else ('is-missing' if rec_b.name == '—' else '') }}">{{ rec_b.name }}</td>
+        <td data-pin-hover="A" class="sp-cell-name {{ 'is-same' if st.name == 'same' else ('is-missing' if rec_a.name == '—' else '') }}">
+          {{ name_cell('A', '1', '-v', rec_a, ctx.maps_query_a, ctx.web_query_a, ctx.coords_a) }}
+        </td>
+        <td data-pin-hover="B" class="sp-cell-name {{ 'is-same' if st.name == 'same' else ('is-missing' if rec_b.name == '—' else '') }}">
+          {{ name_cell('B', '2', '-v', rec_b, ctx.maps_query_b, ctx.web_query_b, ctx.coords_b) }}
+        </td>
       </tr>
       <tr class="{{ 'is-both-missing' if st.address == 'both_missing' else '' }}">
         <th scope="row" class="{{ 'col-same' if st.address == 'same' else '' }}">Address</th>

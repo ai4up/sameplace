@@ -1,8 +1,8 @@
 /* ==========================================================================
    sameplace — Places UI Controller
-   Accessible dialogs + light-dismiss & top-layer exit fallbacks,
-   searchable guide tabs (hidden="until-found"), copy-button invoker commands,
-   Horizontal / Vertical layout switch, and draggable workspace splitter.
+   Copy-button invoker commands, popover fallback, kappa colors,
+   Horizontal / Vertical layout switch, draggable workspace splitter,
+   and URL query-parameter state persistence.
    ========================================================================== */
 
 (function () {
@@ -12,6 +12,7 @@
   const STORAGE_SPLIT_H_KEY = 'sameplace.places.splitHorizontalPct';
   const STORAGE_SPLIT_V_KEY = 'sameplace.places.splitVerticalPct';
   const URL_STATE_KEYS = ['view', 'style', 'split'];
+  const DEFAULT_GUIDE_URL = 'https://docs.overturemaps.org/guides/places/labeling-guide/';
 
   /* ---------- URL Query Param State Sync ---------- */
   function syncStateLinks() {
@@ -59,149 +60,6 @@
     },
   };
   window.SameplaceState = SameplaceState;
-
-  let supportsDisplayTransition;
-  function canTransitionDisplay() {
-    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
-    if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
-      return false;
-    }
-    const probe = document.createElement('div');
-    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
-    document.body.appendChild(probe);
-    getComputedStyle(probe).display;
-    probe.style.display = 'none';
-    supportsDisplayTransition = getComputedStyle(probe).display === 'block';
-    probe.remove();
-    return supportsDisplayTransition;
-  }
-
-  function supportsTopLayerExit() {
-    return Boolean(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay());
-  }
-
-  async function closeDialog(dialog) {
-    if (!dialog || !dialog.open) return;
-    if (!supportsTopLayerExit()) {
-      dialog.setAttribute('data-closing', '');
-      const animations = dialog.getAnimations({ subtree: true });
-      if (animations.length > 0) {
-        await Promise.race([
-          Promise.allSettled(animations.map((a) => a.finished)),
-          new Promise((r) => setTimeout(r, 350)),
-        ]);
-      }
-      if (!dialog.hasAttribute('data-closing')) return;
-      dialog.removeAttribute('data-closing');
-    }
-    dialog.close();
-  }
-
-  function openDialog(id) {
-    const dialog = document.getElementById(id);
-    if (!dialog) return;
-    if (dialog.open) {
-      closeDialog(dialog);
-    } else {
-      dialog.removeAttribute('data-closing');
-      dialog.showModal();
-    }
-  }
-
-  function initDialogs() {
-    const dialogs = document.querySelectorAll('dialog.sp-dialog');
-    const supportsClosedBy = 'closedBy' in HTMLDialogElement.prototype;
-
-    dialogs.forEach((dialog) => {
-      dialog.addEventListener('close', () => {
-        dialog.returnValue = '';
-      });
-
-      dialog.addEventListener('cancel', (event) => {
-        if (!supportsTopLayerExit()) {
-          event.preventDefault();
-          closeDialog(dialog);
-        }
-      });
-
-      dialog.querySelectorAll('[data-close-dialog]').forEach((btn) => {
-        btn.addEventListener('click', () => closeDialog(dialog));
-      });
-
-      if (!supportsClosedBy && dialog.getAttribute('closedby') === 'any') {
-        const outside = (e) => {
-          const r = dialog.getBoundingClientRect();
-          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-        };
-        let pressedOutside = false;
-        dialog.addEventListener('pointerdown', (e) => {
-          pressedOutside = outside(e);
-        });
-        dialog.addEventListener('pointerup', (e) => {
-          if (pressedOutside && outside(e)) closeDialog(dialog);
-          pressedOutside = false;
-        });
-      }
-    });
-
-    document.querySelectorAll('[data-open-dialog]').forEach((btn) => {
-      btn.addEventListener('click', () => openDialog(btn.dataset.openDialog));
-    });
-  }
-
-  function initTabs() {
-    document.querySelectorAll('.sp-tabs').forEach((root) => {
-      const tablist = root.querySelector('.sp-tablist');
-      const tabs = Array.from(root.querySelectorAll('.sp-tab'));
-      const panels = Array.from(root.querySelectorAll('.sp-tabpanel'));
-      if (!tablist || !tabs.length) return;
-
-      function selectTab(tab, moveFocus) {
-        const targetId = tab.dataset.tabPanel;
-        tabs.forEach((t) => {
-          const active = t === tab;
-          t.setAttribute('aria-selected', String(active));
-          t.toggleAttribute('focusgroupstart', active);
-          t.tabIndex = active ? 0 : -1;
-        });
-        panels.forEach((panel) => {
-          const active = panel.id === targetId;
-          if (active) {
-            panel.hidden = false;
-            panel.tabIndex = 0;
-          } else {
-            panel.setAttribute('hidden', 'until-found');
-            panel.removeAttribute('tabindex');
-          }
-        });
-        tab.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
-        if (moveFocus) tab.focus();
-      }
-
-      tabs.forEach((tab, idx) => {
-        tab.addEventListener('click', () => selectTab(tab, false));
-        tab.addEventListener('keydown', (e) => {
-          let nextIdx = null;
-          if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
-          else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
-          else if (e.key === 'Home') nextIdx = 0;
-          else if (e.key === 'End') nextIdx = tabs.length - 1;
-          if (nextIdx !== null) {
-            e.preventDefault();
-            e.stopPropagation();
-            selectTab(tabs[nextIdx], true);
-          }
-        });
-      });
-
-      panels.forEach((panel) => {
-        panel.addEventListener('beforematch', () => {
-          const matchingTab = tabs.find((t) => t.dataset.tabPanel === panel.id);
-          if (matchingTab) selectTab(matchingTab, false);
-        });
-      });
-    });
-  }
 
   const copyTimers = new WeakMap();
   let lastCopyAnnouncement = '';
@@ -449,10 +307,9 @@
   }
 
   window.SameplaceUI = {
-    openDialog,
-    closeDialog,
-    hasOpenModal() {
-      return Boolean(document.querySelector('dialog.sp-dialog[open]'));
+    openGuide() {
+      const link = document.querySelector('[data-guide-link]');
+      window.open(link?.href || DEFAULT_GUIDE_URL, '_blank', 'noopener,noreferrer');
     },
     toggleSatellite() {
       window.SameplaceMap?.toggleSatellite();
@@ -462,7 +319,7 @@
     },
     openMapsFor(recordIndex) {
       const link = document.querySelector(`[data-gmaps-record="${recordIndex}"]`);
-      if (link?.href) window.open(link.href, '_blank', 'noopener');
+      if (link?.href) window.open(link.href, '_blank', 'noopener,noreferrer');
     },
     focusNotes() {
       const notes = document.getElementById('label-notes');
@@ -471,8 +328,6 @@
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    initDialogs();
-    initTabs();
     initCopyButtons();
     initPopoverFallback();
     initKappaColors();

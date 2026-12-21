@@ -43,13 +43,20 @@
     {% endif %}
 
     <div class="sp-topbar-actions">
-      <button type="button" class="sp-tool-btn sp-tool-btn-accent" data-open-dialog="places-guide-dialog" title="Open Places Labeling Guide (G)">
-        <span>Guide</span><kbd class="sp-kbd sp-hide-compact">G</kbd>
-      </button>
-
-      <button type="button" class="sp-tool-btn" data-open-dialog="places-shortcuts-dialog" title="Keyboard shortcuts (?)">
-        <kbd class="sp-kbd">?</kbd>
-      </button>
+      <a href="https://docs.overturemaps.org/guides/places/labeling-guide/"
+         target="_blank"
+         rel="noopener noreferrer"
+         class="sp-tool-btn sp-tool-btn-accent"
+         data-guide-link
+         title="Open Places Labeling Guide in a new tab (G)">
+        <span>Guide</span>
+        <svg class="sp-ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <line x1="10" y1="14" x2="21" y2="3"></line>
+        </svg>
+        <kbd class="sp-kbd sp-hide-compact">G</kbd>
+      </a>
 
       <button type="button" class="sp-tool-btn sp-stats-trigger" popovertarget="places-stats-popover" title="Annotator progress &amp; Cohen's Kappa">
         Stats{% if pair_context and pair_context.current_user %}<span class="sp-hide-compact"> ({{ pair_context.current_user }})</span>{% endif %}
@@ -112,8 +119,6 @@
     {% endif %}
   </div>
 </div>
-
-{% include "places_guide_drawer.html" %}
 
 {% else %}
 <div id="nav-bar">

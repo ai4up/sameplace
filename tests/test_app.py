@@ -226,23 +226,38 @@ def test_places_ui_renders_pr143_labels_guide_and_prior_vote(app, client):
     key = DEFAULT_KEYS[0]
     page = client.get(pair_url(app, key)).get_data(as_text=True)
 
+    guide_url = "https://docs.overturemaps.org/guides/places/labeling-guide/"
     for expected in (
         "No match",
         "Match",
         "Renamed / Rebranded",
         "Moved",
         "Unsure",
-        'id="places-guide-dialog"',
-        'closedby="any"',
+        f'href="{guide_url}"',
+        'target="_blank"',
+        'rel="noopener noreferrer"',
+        "data-guide-link",
         'id="places-map"',
         'data-layout-mode="horizontal"',
         'data-layout-mode="vertical"',
-        "&lt;placeholder for public labeling guide url&gt;",
+        'class="sp-cell-name-inner"',
+        'class="sp-name-actions"',
+        'id="rec-a-name"',
+        'id="rec-b-name"',
+        'id="rec-a-name-v"',
+        'id="rec-b-name-v"',
         'aria-label="Open Record A in Google Maps"',
         'aria-label="Open Street View at Record B"',
     ):
         assert expected in page
 
+    # Both horizontal and vertical tables embed lookup icons inside the Name cell
+    assert page.count('class="sp-name-actions"') == 4
+    assert "sp-rec-tools-group" not in page
+    assert "places-guide-dialog" not in page
+    assert "places-shortcuts-dialog" not in page
+    assert "data-open-dialog" not in page
+    assert "placeholder for public labeling guide url" not in page
     assert "tf-places-labels/pull/143" not in page
     assert "Search pair" not in page
     assert "<th>Lookup</th>" not in page
@@ -277,9 +292,12 @@ def test_places_review_and_tutorial_render_cleanly(app, client):
     import json
     import re
 
+    guide_url = "https://docs.overturemaps.org/guides/places/labeling-guide/"
     tutorial = client.get("/places/").get_data(as_text=True)
     assert "Common Tricky Cases" in tutorial
-    assert "&lt;placeholder for public labeling guide url&gt;" in tutorial
+    assert f'href="{guide_url}"' in tutorial
+    assert "places-guide-dialog" not in tutorial
+    assert "placeholder for public labeling guide url" not in tutorial
     assert "tf-places-labels/pull/143" not in tutorial
     assert "/places/batch" not in tutorial
 
