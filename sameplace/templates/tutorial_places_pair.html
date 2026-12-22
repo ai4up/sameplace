@@ -22,14 +22,30 @@
 
     </div>
 
-    <p>Use the buttons below to label the <strong>places pair</strong> as either a <strong>'Match'</strong>, <strong>'No Match'</strong>, or <strong>'Unsure'</strong>.</p>
+    <p>Use the buttons below to label the <strong>places pair</strong>:</p>
+    <ul>
+        <li><strong>Match</strong>: both describe the same real place (also if it is temporarily or permanently closed).</li>
+        <li><strong>No Match</strong>: different places, including a closed place replaced by a different one, or junk.</li>
+    </ul>
+    <p>Only if neither is clear, pick one of the alternatives:</p>
+    <ul>
+        <li><strong>Moved</strong>: confirmed to be the same place before and after relocating to a new address.</li>
+        <li><strong>Renamed</strong>: confirmed to be the same place at the same address under a new name or brand.</li>
+        <li><strong>Uncertain</strong>: not enough evidence to tell after looking it up (including an unconfirmed move or rename).</li>
+    </ul>
+    <p>See the <a href="https://github.com/OvertureMaps/tf-places-labels/pull/143" target="_blank" rel="noopener">places labeling guide</a> for details and examples.</p>
 {% endblock %}
 
 {% block demo_buttons %}
 <div id="buttons">
     <button class="btn btn-match" onclick="alert('Demo only. No data will be saved.');">Match</button>
     <button class="btn btn-no-match" onclick="alert('Demo only. No data will be saved.');">No Match</button>
-    <button class="btn btn-unsure" onclick="alert('Demo only. No data will be saved.');">Unsure</button>
+    <span class="btn-divider"></span>
+    <div class="secondary-labels">
+        <button class="btn btn-secondary" onclick="alert('Demo only. No data will be saved.');">Uncertain</button>
+        <button class="btn btn-secondary" onclick="alert('Demo only. No data will be saved.');">Moved</button>
+        <button class="btn btn-secondary" onclick="alert('Demo only. No data will be saved.');">Renamed</button>
+    </div>
 </div>
 {% endblock %}
 
@@ -39,8 +55,10 @@
     <ul>
         <li><kbd>&rarr;</kbd> Match</li>
         <li><kbd>&larr;</kbd> No Match</li>
-        <li><kbd>&darr;</kbd> Unsure</li>
-        <li><kbd>&uarr;</kbd> Back</li>
+        <li><kbd>&darr;</kbd><kbd>&uarr;</kbd> Select Uncertain / Moved / Renamed</li>
+        <li><kbd>Enter</kbd> Submit selected</li>
+        <li><kbd>Esc</kbd> Clear selection</li>
+        <li><kbd>&#9003;</kbd> Back</li>
         <li><kbd>1,2</kbd> Search Google Maps</li>
         <li><kbd>?</kbd> Toggle Legend</li>
     </ul>

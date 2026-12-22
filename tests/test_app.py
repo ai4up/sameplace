@@ -77,7 +77,7 @@ def test_label_pair_with_unknown_or_malformed_path(app, client):
 
 def test_store_label_persists_contract_columns_and_redirects_to_next_pair(app, client, tmp_path):
     key = DEFAULT_KEYS[0]
-    resp = client.post("/places/store-label", data={**key_form(key), "match": MATCH, "notes": "same place"})
+    resp = client.post("/places/store-label", data={**key_form(key), "label": MATCH, "notes": "same place"})
 
     assert resp.status_code == 303
     location = resp.headers["Location"]
@@ -96,20 +96,21 @@ def test_store_label_persists_contract_columns_and_redirects_to_next_pair(app, c
 
 def test_review_pair_by_path(app, client):
     key = DEFAULT_KEYS[5]
-    client.post("/places/store-label", data={**key_form(key), "match": MATCH})
+    client.post("/places/store-label", data={**key_form(key), "label": MATCH})
 
     assert client.get(pair_url(app, key, "labeling.review_pair")).status_code == 200
 
 
 def test_store_label_rejects_missing_or_unknown_keys(client):
-    assert client.post("/places/store-label", data={"match": MATCH}).status_code == 400
-    assert client.post("/places/store-label", data={"id": "007", "match": MATCH}).status_code == 400
-    assert client.post("/places/store-label", data={**key_form(("x", "meta", "gers-1", "meta")), "match": MATCH}).status_code == 404
+    assert client.post("/places/store-label", data={"label": MATCH}).status_code == 400
+    assert client.post("/places/store-label", data={"id": "007", "label": MATCH}).status_code == 400
+    assert client.post("/places/store-label", data={**key_form(("x", "meta", "gers-1", "meta")), "label": MATCH}).status_code == 404
+    assert client.post("/places/store-label", data={**key_form(DEFAULT_KEYS[0]), "label": "yes"}).status_code == 400
 
 
 def test_download_results(client, tmp_path):
     for key in DEFAULT_KEYS[:2]:
-        client.post("/places/store-label", data={**key_form(key), "match": MATCH})
+        client.post("/places/store-label", data={**key_form(key), "label": MATCH})
 
     resp = client.get("/download-results")
 

@@ -73,8 +73,7 @@ def pairs_path(write_pairs):
     return write_pairs()
 
 
-# Label values are owned by the label taxonomy; keep in sync with State.add_result.
-MATCH, NO_MATCH = "yes", "no"
+MATCH, NO_MATCH = "match", "no_match"
 
 
 @pytest.fixture
