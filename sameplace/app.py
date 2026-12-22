@@ -263,6 +263,10 @@ def _render_pair(idx: int = 0, path: tuple = (None, None), mode: str = None) -> 
     if not S.valid_pair(key):
         return render_template("error.html", message=f"Candidate pair {S.key_dict(key)} not found"), 404
 
+    if path[0] is None and mode != "review":
+        # Show the pair under its own URL, so going back in the browser history returns to this pair
+        return redirect(url_for("labeling.label_pair", **_pair_path(S, key)), code=302)
+
     if g.ft == "buildings":
         map_creation_func = map.create_buildings_pair_html
         attr = None

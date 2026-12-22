@@ -82,6 +82,15 @@
         form.submit();
     }
 
+    // Back restores this page from the back/forward cache with its last state, including the
+    // in-flight flag of the submitted label, which would block every further key press and click
+    window.addEventListener('pageshow', function(event) {
+        if (!event.persisted) return;
+        inFlight = false;
+        document.getElementById('label-field').value = '';
+        {% if places %}setHighlight(-1);{% endif %}
+    });
+
     document.addEventListener('keydown', function(event) {
         if (inFlight) return;
         if (event.metaKey || event.ctrlKey || event.altKey) return;

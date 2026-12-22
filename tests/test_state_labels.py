@@ -22,6 +22,21 @@ def test_places_add_result_accepts_new_labels(make_state, label):
     assert state.results[-1]["label"] == label
 
 
+def test_places_relabel_overrides_users_earlier_label(make_state):
+    state = add_votes(make_state(annotation_redundancy=1), [
+        (K1, "match", "alice"),
+        (K1, "match", "bob"),
+        (K1, "no_match", "alice", "second look"),
+    ])
+
+    label, counts, notes = state.get_labeling_details(K1)
+
+    assert len(state.results) == 2
+    assert counts == {"match": 1, "no_match": 1}
+    assert label is None  # margin not met once alice's vote is replaced
+    assert notes == {"alice": "second look"}
+
+
 @pytest.mark.parametrize("label", ["yes", "no", "unsure", ""])
 def test_places_add_result_rejects_other_labels(make_state, label):
     with pytest.raises(ValueError):
