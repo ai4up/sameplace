@@ -11,7 +11,10 @@ from sklearn import metrics
 import pandas as pd
 
 from sameplace.candidate_pairs import CandidatePairs
+from sameplace.place_pairs import PlacePairs
 from sameplace import spatial
+
+PairKey = tuple
 
 
 class State:
@@ -20,6 +23,9 @@ class State:
 
     Handles loading data, tracking progress, and storing results for
     individual candidate pairs and neighborhood-level matches.
+
+    Candidate pairs are identified by a key tuple whose columns depend on the feature type:
+    (id_existing, id_new) for buildings and (id, provider, base_id, base_provider) for places.
     """
 
     def __init__(self, data_path: str, results_path: str, annotation_redundancy: int, consensus_margin: int, logger: Callable[[str], None] = print, random_state: int = 42) -> None:
@@ -31,15 +37,41 @@ class State:
         self.annotation_redundancy = annotation_redundancy
         self.consensus_margin = consensus_margin
         self.results_path = Path(results_path)
-        self.data = CandidatePairs.load(data_path)
-        self.data.preliminary_matching_estimate()
+        self.data = self._load_data(data_path)
+        self.key_cols = list(self.data.key_cols)
+        self.label_col = self.data.label_col
+        self.result_cols = (
+            (["neighborhood"] if self.data.feature_type == "buildings" else [])
+            + self.key_cols
+            + [self.label_col, "notes", "username", "time"]
+        )
         self.results = self._load_results()
         self.kappa = None
 
-        # Add pointers to improve readability
-        self.data_a = self.data.dataset_a
-        self.data_b = self.data.dataset_b
+        # Add pointers to improve readability (building datasets only)
+        self.data_a = getattr(self.data, "dataset_a", None)
+        self.data_b = getattr(self.data, "dataset_b", None)
         self.pairs = self.data.pairs
+
+    def key_dict(self, key: PairKey) -> Dict[str, str]:
+        """
+        Return the pair key as a mapping of key column to value.
+        """
+        return dict(zip(self.key_cols, key))
+
+    def key_from(self, values: Dict[str, any]) -> Optional[PairKey]:
+        """
+        Build a pair key from a mapping (e.g. request args), or None if no key column is given.
+
+        Raises ValueError if the key is only partially given.
+        """
+        key = tuple(values.get(c) for c in self.key_cols)
+        if all(v in (None, "") for v in key):
+            return None
+        if any(v in (None, "") for v in key):
+            raise ValueError(f"Incomplete pair key, expected all of: {self.key_cols}")
+
+        return key
 
     def get_existing_features(self, neighborhood: str) -> GeoDataFrame:
         """
@@ -72,21 +104,21 @@ class State:
         """
         return spatial.within(self.data_b, loc, dis=150)
 
-    def get_candidate_attr(self, id_existing: str, id_new: str) -> Series:
+    def get_candidate_attr(self, key: PairKey) -> List[Dict[str, any]]:
         """
-        Return attributes of a candidate pair.
+        Return attributes of both features of a candidate pair (existing first).
         """
-        return [self.data_a.loc[id_existing].drop(["geometry", "neighborhood"]).to_dict(), self.data_b.loc[id_new].drop(["geometry", "neighborhood"]).to_dict()]
+        return self.data.attributes(key)
 
-    def get_candidate_pair(self, id_existing: str, id_new: str) -> Series:
+    def get_candidate_pair(self, key: PairKey) -> Series:
         """
         Return a candidate pair including the geometries of both features.
         """
+        geometry_existing, geometry_new = self.data.geometries(key)
         return Series({
-            "id_existing": id_existing,
-            "id_new": id_new,
-            "geometry_existing": self.data_a.geometry[id_existing],
-            "geometry_new": self.data_b.geometry[id_new],
+            **self.key_dict(key),
+            "geometry_existing": geometry_existing,
+            "geometry_new": geometry_new,
         })
 
     def get_candidate_pairs(self, neighborhood: str) -> Union[DataFrame, GeoDataFrame]:
@@ -102,53 +134,49 @@ class State:
 
         return pairs
 
-    def get_label(self, id_existing: str, id_new: str) -> str:
+    def get_label(self, key: PairKey) -> str:
         """
         Return the majority label for a candidate pair, or "unsure" if not yet labeled; ties return first.
         """
-        labels = [result["match"] for result in self.results if (
-            result["id_existing"] == id_existing
-            and result["id_new"] == id_new
-            and result["match"] != "unsure"
+        labels = [result[self.label_col] for result in self.results if (
+            self._result_key(result) == tuple(key)
+            and result[self.label_col] != "unsure"
         )]
 
         return mode(labels) if labels else "unsure"
 
-    def get_labeling_details(self, id_existing: str, id_new: str) -> tuple[dict, dict]:
+    def get_labeling_details(self, key: PairKey) -> tuple[dict, dict]:
         """
         Return the majority label, label counts, and notes for a candidate pair.
         """
-        labels = [result for result in self.results if (
-            result["id_existing"] == id_existing
-            and result["id_new"] == id_new
-        )]
+        labels = [result for result in self.results if self._result_key(result) == tuple(key)]
 
-        counts = Counter([label["match"] for label in labels])
+        counts = Counter([label[self.label_col] for label in labels])
         majority_label = counts.most_common(1)[0][0] if labels else "unsure"
         notes = {label["username"]: label["notes"] for label in labels if label["notes"]}
 
         return majority_label, counts, notes
 
-    def add_result(self, id_existing: str, id_new: str, match: str, username: str, notes: str) -> None:
+    def add_result(self, key: PairKey, match: str, username: str, notes: str) -> None:
         """
         Store a labeling decision for a candidate pair.
         """
         if match not in ["yes", "no", "unsure"]:
             raise ValueError(f"Match label '{match}' must be one of: 'yes', 'no', 'unsure'.")
 
-        self.results.append({
+        result = {
             "neighborhood": None,
-            "id_existing": id_existing,
-            "id_new": id_new,
-            "match": match,
+            **self.key_dict(key),
+            self.label_col: match,
             "notes": notes or None,
             "username": username,
             "time": datetime.now().isoformat(timespec="milliseconds")
-        })
+        }
+        self.results.append({c: result[c] for c in self.result_cols})
         self.store_results()
 
         if len(self.results) % 10 == 0:
-            frequency = dict(Counter([e["match"] for e in self.results]))
+            frequency = dict(Counter([e[self.label_col] for e in self.results]))
             self.logger(f"Progress: {len(self.results)} features labeled ({frequency})")
 
     def add_bulk_results(self, df: DataFrame) -> None:
@@ -163,11 +191,11 @@ class State:
         self.results.extend(results.to_dict(orient="records"))
         self.store_results()
 
-    def valid_pair(self, id_existing: str, id_new: str) -> Series:
+    def valid_pair(self, key: PairKey) -> bool:
         """
-        Check whether a given ID pair exists in the candidate pairs.
+        Check whether a given pair key exists in the candidate pairs.
         """
-        return ((self.pairs["id_existing"] == id_existing) & (self.pairs["id_new"] == id_new)).any()
+        return self.data.has_pair(key)
 
     def get_n_left(self, label_mode: str, user: str = None) -> int:
         """
@@ -175,7 +203,7 @@ class State:
         """
         return len(self._next_pairs(label_mode, user))
 
-    def get_next_pair(self, label_mode: str, user: str = None, i: int = 0) -> Optional[tuple[str, str]]:
+    def get_next_pair(self, label_mode: str, user: str = None, i: int = 0) -> Optional[PairKey]:
         """
         Return the next candidate pair to be labeled based on the selected labeling mode.
 
@@ -190,13 +218,13 @@ class State:
             i: Position of the pair in the candidate list (default: 0).
 
         Returns:
-            The next (id_existing, id_new) pair to be labeled, or (None, None) if no suitable pair is found.
+            The key of the next pair to be labeled, or None if no suitable pair is found.
         """
         try:
-            return self._next_pairs(label_mode, user)[i]
+            return tuple(self._next_pairs(label_mode, user)[i])
 
         except IndexError:
-            return None, None
+            return None
 
     def get_all_neighborhoods(self) -> Index:
         """
@@ -257,7 +285,7 @@ class State:
         """
         Aggregate pair labels and export results to CSV.
 
-        For each (id_existing, id_new) pair:
+        For each pair (identified by the key columns):
         - Count the number of 'yes', 'no', and 'unsure' labels.
         - Assign a majority-vote label ('yes' or 'no') if there are
           enough annotations (≥ annotation_redundancy + 1) and the
@@ -268,39 +296,70 @@ class State:
         results = self._unique_results(include_unsure=True)
         label_counts = (
             results
-            .groupby(["id_existing", "id_new"])["match"]
+            .groupby(self.key_cols)[self.label_col]
             .value_counts()
             .unstack(fill_value=0)
             .reindex(columns=["yes", "no", "unsure"], fill_value=0)
         )
-        label_counts["match"] = self._majority_vote(label_counts[["yes", "no"]])
+        label_counts[self.label_col] = self._majority_vote(label_counts[["yes", "no"]])
         label_counts = label_counts.rename(columns={"yes": "count_match", "no": "count_no_match", "unsure": "count_unsure"})
 
         notes_agg = (
             results
             .dropna(subset=["notes"])
-            .groupby(["id_existing", "id_new"])
+            .groupby(self.key_cols)
             .apply(lambda g: dict(zip(g["username"], g["notes"])))
         )
 
         label_counts["notes"] = notes_agg if not notes_agg.empty else None
         label_counts.reset_index().to_csv(path, index=False)
 
+    def _load_data(self, data_path: str) -> Union[CandidatePairs, PlacePairs]:
+        if Path(data_path).suffix == ".parquet":
+            return PlacePairs.load(data_path)
+
+        data = CandidatePairs.load(data_path)
+        data.preliminary_matching_estimate()
+        return data
+
     def _load_results(self) -> List[Dict[str, any]]:
         if self.results_path.exists():
-            df = pd.read_csv(self.results_path)
+            if self.data.feature_type == "places":
+                df = self._read_places_results()
+            else:
+                df = pd.read_csv(self.results_path)
             return df.where(pd.notna(df), None).to_dict("records")
 
         self.results_path.parent.mkdir(parents=True, exist_ok=True)
         return []
 
+    def _read_places_results(self) -> DataFrame:
+        header = pd.read_csv(self.results_path, nrows=0).columns
+        missing = [c for c in self.key_cols + [self.label_col] if c not in header]
+        if missing:
+            raise ValueError(
+                f"{self.results_path} is missing columns {missing}. "
+                f"Places results must have the columns: {self.result_cols}."
+            )
+
+        # Read keys as strings and never interpret ids such as "NA" or "123" as missing / numeric
+        return pd.read_csv(
+            self.results_path,
+            dtype={c: str for c in self.key_cols},
+            keep_default_na=False,
+            na_values={c: [""] for c in header if c not in self.key_cols},
+        )
+
+    def _result_key(self, result: Dict[str, any]) -> PairKey:
+        return tuple(result[c] for c in self.key_cols)
+
     def _unique_results(self, include_unsure: bool = False) -> DataFrame:
         if len(self.results) == 0:
-            return pd.DataFrame(columns=["neighborhood", "id_existing", "id_new", "match", "username", "time"])
+            return pd.DataFrame(columns=self.result_cols)
 
-        results = pd.DataFrame(self.results).drop_duplicates(subset=["id_existing", "id_new", "username"], keep="last")
+        results = pd.DataFrame(self.results).drop_duplicates(subset=self.key_cols + ["username"], keep="last")
         if not include_unsure:
-            results = results[results["match"] != "unsure"]
+            results = results[results[self.label_col] != "unsure"]
 
         return results
 
@@ -315,7 +374,7 @@ class State:
 
         return label_counts[["yes", "no"]].idxmax(axis=1)
 
-    def _next_pairs(self, label_mode: str, user: str = None) -> List[Optional[tuple[str, str]]]:
+    def _next_pairs(self, label_mode: str, user: str = None) -> List[PairKey]:
         if label_mode == "all":
             remaining = self._all_pairs()
         elif label_mode == "remaining":
@@ -348,21 +407,21 @@ class State:
         return remaining
 
     def _unlabeled_pairs(self) -> Index:
-        labeled_pairs = set((result["id_existing"], result["id_new"]) for result in self.results if result["match"] != "unsure")
+        labeled_pairs = set(self._result_key(result) for result in self.results if result[self.label_col] != "unsure")
         all_pairs = self._all_pairs()
         unlabeled = all_pairs.drop(labeled_pairs, errors="ignore")
 
         return unlabeled
 
     def _unlabeled_neighborhoods(self) -> Index:
-        labeled_nbh = set(result["neighborhood"] for result in self.results if result["match"] != "unsure")
+        labeled_nbh = set(result["neighborhood"] for result in self.results if result[self.label_col] != "unsure")
         all_nbh = set(self.get_all_neighborhoods())
         unlabeled = Index(all_nbh - labeled_nbh)
 
         return unlabeled
 
     def _insufficiently_labeled_pairs(self) -> Index:
-        labeling_count = self._unique_results().groupby(["id_existing", "id_new"])["username"].nunique()
+        labeling_count = self._unique_results().groupby(self.key_cols)["username"].nunique()
         insufficiently_labeled = labeling_count[labeling_count < self.annotation_redundancy + 1].index
 
         return insufficiently_labeled
@@ -376,7 +435,7 @@ class State:
     def _ambiguously_labeled_pairs(self) -> Index:
         label_counts = (
             self._unique_results()
-            .groupby(["id_existing", "id_new"])["match"]
+            .groupby(self.key_cols)[self.label_col]
             .value_counts()
             .unstack(fill_value=0)
             .reindex(columns=["yes", "no"], fill_value=0)
@@ -389,13 +448,13 @@ class State:
         return ambiguous_pairs
 
     def _all_pairs(self) -> Index:
-        return self._shuffled(pd.MultiIndex.from_frame(self.pairs[["id_existing", "id_new"]]))
+        return self._shuffled(pd.MultiIndex.from_frame(self.data.pair_keys()[self.key_cols]))
 
     def _labeled_pairs(self, user: str = None) -> Index:
         results = self._unique_results(include_unsure=True)
         if user:
             results = results[results["username"] == user]
-        labeled_pairs = pd.MultiIndex.from_frame(results[["id_existing", "id_new"]]).unique()
+        labeled_pairs = pd.MultiIndex.from_frame(results[self.key_cols]).unique()
 
         return labeled_pairs
 
@@ -421,7 +480,7 @@ class State:
             other_df = df[df["username"] != user]
             label_counts = (
                 other_df
-                .groupby(["id_existing", "id_new"])["match"]
+                .groupby(self.key_cols)[self.label_col]
                 .value_counts()
                 .unstack(fill_value=0)
                 .reindex(columns=["yes", "no"], fill_value=0)
@@ -429,8 +488,8 @@ class State:
             label_counts = label_counts[label_counts["yes"] != label_counts["no"]]
             yes_consensus = (label_counts["yes"] > label_counts["no"]).rename("yes_consensus").reset_index()
 
-            user_df["yes"] = user_df["match"] == "yes"
-            user_df = user_df.merge(yes_consensus, on=["id_existing", "id_new"], how="inner")
+            user_df["yes"] = user_df[self.label_col] == "yes"
+            user_df = user_df.merge(yes_consensus, on=self.key_cols, how="inner")
 
             if user_df.empty:
                 kappas[user] = float("nan")

@@ -7,8 +7,9 @@
 
 <div id="buttons">
     <form id="label-form" method="post" action="{{ feature_url('labeling.store_label') }}">
-        <input type="hidden" name="id_existing" value="{{ id_existing }}">
-        <input type="hidden" name="id_new" value="{{ id_new }}">
+        {% for key_col, key_value in pair_key.items() %}
+        <input type="hidden" name="{{ key_col }}" value="{{ key_value }}">
+        {% endfor %}
         <input type="hidden" id="match-field" name="match" value="">
         <input type="hidden" id="notes-field" name="notes" value="">
         <button type="button" class="btn btn-match" onclick="submitLabel('yes')">Match</button>
