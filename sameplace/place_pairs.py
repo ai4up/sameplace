@@ -181,27 +181,32 @@ def _display_attrs(row: dict, prefix: str) -> dict:
         return row.get(prefix + name)
 
     names = get("names")
-    taxonomy = get("taxonomy")
-    categories = get("categories")
-    category = (
-        get("basic_category")
-        or (taxonomy or {}).get("primary")
-        or (categories or {}).get("primary")
-    )
     confidence = get("confidence")
 
     attrs = {
-        "name": (names or {}).get("primary") if isinstance(names, dict) else names,
+        "name": _field(names, "primary") if isinstance(names, dict) else names,
         "address": _format_address(get("addresses")),
-        "category": category,
+        "taxonomy": _field(get("taxonomy"), "primary"),
         "phone": _join(get("phones")),
         "website": _join(get("websites")),
+        "socials": _join(get("socials")),
+        "brand": _field(get("brand"), "names", "primary"),
         "confidence": None if _is_blank(confidence) else round(float(confidence), 2),
         "operating_status": get("operating_status"),
         "provider": get("provider"),
     }
 
     return {k: MISSING if _is_blank(v) else v for k, v in attrs.items()}
+
+
+def _field(struct: Any, *path: str) -> Any:
+    """Nested lookup in a struct column value (dict), returning None if any level is missing."""
+    for name in path:
+        if not isinstance(struct, dict):
+            return None
+        struct = struct.get(name)
+
+    return struct
 
 
 def _format_address(addresses: Any) -> Optional[str]:
